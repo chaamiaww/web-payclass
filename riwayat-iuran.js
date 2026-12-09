@@ -62,16 +62,43 @@ function pembayaranTersaring() {
 }
 
 
+// Total pembayaran milik saya sesuai filter semester dan jenis (SUM di SQL, api/laporan.php)
+let nomorMuatTotal = 0;
+
+async function muatTotalSaya() {
+    const nomor = ++nomorMuatTotal;
+    const pilihan = ambil('f-semester').value;
+    const idJenis = ambil('f-jenis').value;
+
+    const parameter = new URLSearchParams({ aksi: 'total-saya', mulai: '2000-01-01', akhir: '2100-12-31' });
+    if (pilihan !== '') {
+        const s = daftarSemester[Number(pilihan)];
+        parameter.set('mulai', s.mulai);
+        parameter.set('akhir', s.akhir);
+    }
+    if (idJenis !== '') {
+        parameter.set('idJenis', idJenis);
+    }
+
+    try {
+        const hasil = await panggilApi('GET', 'laporan.php?' + parameter.toString());
+        if (nomor === nomorMuatTotal) {
+            ambil('sub-total').textContent = 'Total dibayarkan ' + formatRupiah(hasil.total);
+        }
+    } catch (err) {
+        if (nomor === nomorMuatTotal) {
+            ambil('sub-total').textContent = 'Total gagal dimuat: ' + err.message;
+        }
+    }
+}
+
+
 // 4. Tabel riwayat (filter + penomoran halaman)
 function tampilkanRiwayat() {
     const hasil = pembayaranTersaring();
 
-    // total yang sudah dibayarkan (mengikuti filter)
-    let total = 0;
-    for (let i = 0; i < hasil.length; i++) {
-        total = total + hasil[i].nominal;
-    }
-    ambil('sub-total').textContent = 'Total dibayarkan ' + formatRupiah(total);
+    // total yang sudah dibayarkan (mengikuti filter), dihitung oleh SQL
+    muatTotalSaya();
 
     const totalHalaman = Math.max(1, Math.ceil(hasil.length / PER_HALAMAN));
     if (halaman > totalHalaman) halaman = totalHalaman;

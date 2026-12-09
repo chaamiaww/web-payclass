@@ -276,7 +276,7 @@ tombolReset.addEventListener('click', function () {
 });
 
 // Tombol ubah dan hapus di kolom Aksi
-isiTransaksi.addEventListener('click', function (e) {
+isiTransaksi.addEventListener('click', async function (e) {
     const tombolEdit  = e.target.closest('.edit');
     const tombolHapus = e.target.closest('.hapus');
 
@@ -309,25 +309,17 @@ isiTransaksi.addEventListener('click', function (e) {
         return;
     }
 
-    const cadangan = daftarTransaksi.slice();
-
-    for (let i = 0; i < daftarTransaksi.length; i++) {
-        if (daftarTransaksi[i].id === id) {
-            daftarTransaksi.splice(i, 1);
-            break;
-        }
-    }
-
-    if (!simpanTransaksi()) {
-        // gagal menyimpan: kembalikan seperti semula
-        daftarTransaksi.splice(0, daftarTransaksi.length);
-        for (let i = 0; i < cadangan.length; i++) {
-            daftarTransaksi.push(cadangan[i]);
-        }
-        window.tampilToast('Data gagal dihapus.', 'gagal');
+    // hapus di database lewat PHP, lalu muat ulang data dari server
+    try {
+        const berkas = transaksi.tipe === 'masuk' ? 'pembayaran.php' : 'pengeluaran.php';
+        await panggilApi('DELETE', berkas + '?id=' + idAsli(transaksi));
+        await muatSemuaData();
+    } catch (err) {
+        window.tampilToast(err.message, 'gagal');
         return;
     }
 
+    isiPilihanFilter();
     tampilkan();
     window.tampilToast('Data berhasil dihapus', 'sukses');
 });

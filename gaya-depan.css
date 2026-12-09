@@ -1,0 +1,702 @@
+/* ===== gaya-depan.css =====
+   Gaya halaman depan: index, profil, kontak, 404, dan navbar di login.
+   Semua warna dan ukuran ada di variabel :root, jadi tema mudah diganti.
+   Urutan isi: 1 variabel, 2 dasar, 3 navbar, 4 hero, 5 bagian & kartu,
+               6 profil, 7 kontak, 8 ajakan & footer, 9 toast, 10 responsif */
+
+
+/* 1. Variabel ------------------------------------------------------------ */
+:root {
+    --biru-900: #0E2856;
+    --biru-700: #1B468A;
+    --biru-500: #2F6FD0;
+    --biru-100: #E8F0FB;
+    --latar: #F4F7FC;
+    --teks: #111827;
+    --teks-redup: #6B7280;
+    --garis: #DDE5F0;
+    --merah: #B91C1C;
+    --hijau: #1E9E5A;
+    --radius: 14px;
+    --bayangan: 0 2px 10px rgba(14, 40, 86, .08);
+    --lebar: 1100px;
+}
+
+
+/* 2. Dasar --------------------------------------------------------------- */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: "Poppins", sans-serif;
+}
+
+body.depan {
+    background: var(--latar);
+    color: var(--teks);
+    line-height: 1.6;
+}
+
+a {
+    color: inherit;
+}
+
+.wadah {
+    width: 100%;
+    max-width: var(--lebar);
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+.tombol-depan {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 26px;
+    border: 2px solid transparent;
+    border-radius: 40px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.tombol-putih { background: #fff; color: var(--biru-700); }
+.tombol-putih:hover { background: var(--biru-100); }
+
+.tombol-biru { background: var(--biru-700); color: #fff; }
+.tombol-biru:hover { background: var(--biru-900); }
+
+.tombol-garis { border-color: #fff; color: #fff; }
+.tombol-garis:hover { background: rgba(255, 255, 255, .15); }
+
+.tombol-depan:focus-visible,
+.navbar a:focus-visible,
+.navbar button:focus-visible {
+    outline: 3px solid var(--biru-500);
+    outline-offset: 2px;
+}
+
+
+/* 3. Navbar -------------------------------------------------------------- */
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--biru-900);
+    color: #fff;
+}
+
+.navbar-isi {
+    max-width: var(--lebar);
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.navbar-logo img {
+    display: block;
+    height: 34px;
+    width: auto;
+}
+
+.navbar-menu {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.navbar-menu a {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    color: rgba(255, 255, 255, .85);
+}
+
+.navbar-menu a:hover,
+.navbar-menu a.aktif {
+    color: #fff;
+    background: rgba(255, 255, 255, .12);
+}
+
+.navbar-menu a.navbar-masuk {
+    margin-left: 8px;
+    padding: 8px 22px;
+    border-radius: 40px;
+    background: #fff;
+    color: var(--biru-700);
+    font-weight: 600;
+}
+
+.navbar-menu a.navbar-masuk:hover {
+    background: var(--biru-100);
+}
+
+.navbar-toggle {
+    display: none;
+    width: 42px;
+    height: 42px;
+    border: none;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .12);
+    color: #fff;
+    font-size: 26px;
+    cursor: pointer;
+}
+
+/* navbar di halaman login: menyatu dengan latar foto */
+.navbar-login {
+    background: rgba(14, 40, 86, .55);
+}
+
+
+/* 4. Hero ---------------------------------------------------------------- */
+.hero {
+    background: linear-gradient(rgba(14, 40, 86, .78), rgba(14, 40, 86, .78)), url(background.jpg) center / cover;
+    color: #fff;
+    padding: 84px 0 110px;
+}
+
+.hero-kecil {
+    padding: 56px 0 80px;
+}
+
+.hero h1 {
+    max-width: 640px;
+    font-size: 42px;
+    line-height: 1.2;
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+.hero-kecil h1 {
+    font-size: 34px;
+}
+
+.hero p {
+    max-width: 560px;
+    font-size: 17px;
+    color: rgba(255, 255, 255, .9);
+    margin-bottom: 28px;
+}
+
+.hero-kecil p {
+    margin-bottom: 0;
+}
+
+.hero-tombol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.langkah {
+    display: inline-block;
+    margin-bottom: 14px;
+    padding: 4px 14px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, .16);
+    font-size: 13px;
+}
+
+
+/* 5. Bagian dan kartu ---------------------------------------------------- */
+.pita {
+    margin-top: -56px;
+    position: relative;
+    z-index: 2;
+}
+
+.pita-isi {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+}
+
+.pita-kartu {
+    padding: 20px;
+    background: #fff;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius);
+    box-shadow: var(--bayangan);
+}
+
+.pita-kartu b {
+    display: block;
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--biru-700);
+}
+
+.pita-kartu span {
+    font-size: 13px;
+    color: var(--teks-redup);
+}
+
+.bagian {
+    padding: 64px 0 0;
+}
+
+.bagian-judul {
+    margin-bottom: 28px;
+}
+
+.bagian-judul h2 {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--biru-900);
+}
+
+.bagian-judul p {
+    color: var(--teks-redup);
+}
+
+.grid-kartu {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+}
+
+.grid-dua {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.grid-satu {
+    grid-template-columns: 1fr;
+}
+
+.kartu-depan {
+    padding: 24px;
+    background: #fff;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius);
+    box-shadow: var(--bayangan);
+}
+
+.kartu-depan:hover {
+    border-color: var(--biru-500);
+}
+
+.kartu-ikon {
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    background: var(--biru-100);
+    color: var(--biru-700);
+    font-size: 24px;
+}
+
+.kartu-depan h3 {
+    font-size: 17px;
+    margin-bottom: 6px;
+    color: var(--biru-900);
+}
+
+.kartu-depan p,
+.kartu-depan li {
+    font-size: 14px;
+    color: var(--teks-redup);
+}
+
+.daftar-centang {
+    list-style: none;
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.daftar-centang li {
+    display: flex;
+    gap: 8px;
+}
+
+.daftar-centang li::before {
+    content: "\2713";
+    color: var(--hijau);
+    font-weight: 700;
+}
+
+
+/* 6. Profil pengembang --------------------------------------------------- */
+.kelompok {
+    margin-bottom: 40px;
+}
+
+.kelompok h2 {
+    margin-bottom: 16px;
+    padding-left: 12px;
+    border-left: 4px solid var(--biru-700);
+    font-size: 20px;
+    color: var(--biru-900);
+}
+
+.kartu-tim {
+    display: flex;
+    gap: 22px;
+    padding: 22px;
+    background: #fff;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius);
+    box-shadow: var(--bayangan);
+}
+
+.foto-tim {
+    width: 140px;
+    height: 190px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    object-fit: cover;
+    background: var(--biru-100);
+}
+
+.foto-inisial {
+    display: grid;
+    place-items: center;
+    color: var(--biru-700);
+    font-size: 36px;
+    font-weight: 600;
+}
+
+.tim-nama {
+    font-size: 20px;
+    color: var(--biru-900);
+}
+
+.tim-jabatan {
+    display: inline-block;
+    margin: 4px 0 12px;
+    padding: 2px 14px;
+    border-radius: 20px;
+    background: var(--biru-100);
+    color: var(--biru-700);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.tim-peran {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--biru-700);
+    margin-bottom: 4px;
+}
+
+.tim-tugas {
+    margin-left: 18px;
+    font-size: 14px;
+    color: var(--teks-redup);
+}
+
+.pesan-kosong-depan {
+    padding: 24px;
+    text-align: center;
+    color: var(--teks-redup);
+}
+
+
+/* 7. Kontak -------------------------------------------------------------- */
+.kontak-grid {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 22px;
+    align-items: start;
+}
+
+.kontak-form {
+    padding: 28px;
+    background: #fff;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius);
+    box-shadow: var(--bayangan);
+}
+
+.kontak-form h2,
+.kontak-info h2 {
+    font-size: 20px;
+    color: var(--biru-900);
+    margin-bottom: 18px;
+}
+
+.isian {
+    margin-bottom: 16px;
+}
+
+.isian label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.isian input,
+.isian textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--garis);
+    border-radius: 10px;
+    font-size: 15px;
+    background: #fff;
+}
+
+.isian textarea {
+    min-height: 130px;
+    resize: vertical;
+}
+
+.isian input:focus,
+.isian textarea:focus {
+    outline: none;
+    border-color: var(--biru-700);
+    box-shadow: 0 0 0 3px rgba(27, 70, 138, .15);
+}
+
+.isian.salah input,
+.isian.salah textarea {
+    border-color: var(--merah);
+}
+
+.pesan-salah {
+    min-height: 18px;
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--merah);
+}
+
+.banner {
+    display: none;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+.banner.tampil { display: block; }
+.banner-peringatan { background: #FEF2F2; color: var(--merah); border: 1px solid #FCA5A5; }
+.banner-sukses { background: #E6F6ED; color: #146B3C; border: 1px solid #9AD8B5; }
+
+.kontak-info {
+    padding: 28px;
+    background: #fff;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius);
+    box-shadow: var(--bayangan);
+}
+
+.info-baris {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    color: var(--teks-redup);
+}
+
+.info-baris i {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--biru-100);
+    color: var(--biru-700);
+    font-size: 20px;
+}
+
+.info-baris b {
+    display: block;
+    color: var(--teks);
+}
+
+
+/* 8. Ajakan, tombol lanjut, footer --------------------------------------- */
+.lanjut {
+    margin-top: 64px;
+    padding: 32px;
+    border-radius: var(--radius);
+    background: var(--biru-700);
+    color: #fff;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.lanjut small {
+    display: block;
+    font-size: 13px;
+    color: rgba(255, 255, 255, .8);
+}
+
+.lanjut b {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.lanjut-tombol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.footer {
+    margin-top: 64px;
+    padding: 40px 0 24px;
+    background: var(--biru-900);
+    color: rgba(255, 255, 255, .85);
+    font-size: 14px;
+}
+
+.footer > .wadah:first-child {
+    padding-bottom: 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, .18);
+}
+
+.footer-isi {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 28px;
+}
+
+.footer img {
+    height: 32px;
+    width: auto;
+    margin-bottom: 10px;
+}
+
+.footer h4 {
+    margin-bottom: 10px;
+    font-size: 14px;
+    color: #fff;
+}
+
+.footer ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.footer a {
+    text-decoration: none;
+}
+
+.footer a:hover {
+    text-decoration: underline;
+}
+
+.footer-hak {
+    margin-top: 28px;
+    padding-top: 16px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, .7);
+}
+
+
+/* 9. Halaman 404 dan notifikasi (toast) ---------------------------------- */
+.tengah-404 {
+    min-height: calc(100vh - 64px);
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    text-align: center;
+}
+
+.tengah-404 b {
+    display: block;
+    font-size: 72px;
+    color: var(--biru-700);
+    line-height: 1;
+}
+
+.tengah-404 h1 {
+    margin: 10px 0 6px;
+    font-size: 24px;
+    color: var(--biru-900);
+}
+
+.tengah-404 p {
+    margin-bottom: 22px;
+    color: var(--teks-redup);
+}
+
+.toast-depan {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 32px);
+    padding: 12px 20px;
+    border-radius: 10px;
+    background: var(--merah);
+    color: #fff;
+    font-size: 14px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+    display: none;
+    z-index: 200;
+}
+
+.toast-depan.tampil { display: block; }
+
+
+/* 10. Responsif ---------------------------------------------------------- */
+@media (max-width: 900px) {
+    .pita-isi { grid-template-columns: repeat(2, 1fr); }
+    .grid-kartu { grid-template-columns: repeat(2, 1fr); }
+    .kontak-grid { grid-template-columns: 1fr; }
+    .footer-isi { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 720px) {
+    .navbar-toggle { display: block; }
+
+    .navbar-menu {
+        display: none;
+        position: absolute;
+        top: 64px;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        padding: 12px 24px 18px;
+        background: var(--biru-900);
+    }
+
+    .navbar-menu.buka { display: flex; }
+
+    .navbar-menu a { padding: 12px 14px; }
+
+    .navbar-menu a.navbar-masuk {
+        margin: 8px 0 0;
+        text-align: center;
+    }
+
+    .hero { padding: 56px 0 90px; }
+    .hero h1 { font-size: 28px; }
+    .hero-kecil h1 { font-size: 26px; }
+    .hero p { font-size: 15px; }
+
+    .grid-kartu,
+    .grid-dua { grid-template-columns: 1fr; }
+
+    .kartu-tim { flex-direction: column; align-items: center; text-align: center; }
+    .tim-tugas { text-align: left; }
+    .footer-isi { grid-template-columns: 1fr; }
+    .lanjut { padding: 24px; }
+}
+
+@media (max-width: 420px) {
+    .pita-isi { grid-template-columns: 1fr; }
+}

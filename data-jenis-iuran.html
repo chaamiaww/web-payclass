@@ -10,6 +10,7 @@
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <!-- pakai gaya yang sama dengan halaman Data Anggota -->
     <link rel="stylesheet" href="data-anggota.css">
+    <link rel="stylesheet" href="tema.css">
 </head>
 <body>
     <nav class="sidebar">
@@ -75,14 +76,6 @@
             </div>
 
             <div class="bottom-content">
-                <ul>
-                    <li class="logout">
-                        <a href="login.html">
-                            <i class="bx bx-log-out icon"></i>
-                            <span class="text nav-text">Keluar</span>
-                        </a>
-                    </li>
-                </ul>
                 <div class="user-profile">
                     <div class="avatar">C</div>
                     <div class="text user-info">
@@ -100,9 +93,17 @@
             <i class="bx bx-search"></i>
             <input type="search" id="cari-atas" placeholder="Cari anggota atau transaksi...">
         </div>
-        <div class="user-pill">
-            <span>Charisa</span>
-            <i class="bx bx-chevron-down"></i>
+        <div class="user-pill" id="menu-pengguna">
+            <button type="button" class="pill-tombol" aria-haspopup="true" aria-expanded="false" title="Menu akun">
+                <span class="pill-avatar">C</span>
+                <span class="pill-nama">Charisa</span>
+                <i class="bx bx-chevron-down"></i>
+            </button>
+            <div class="pill-menu" hidden>
+                <a href="profil-saya.html" class="pill-profil">Profil</a>
+                <a href="ganti-sandi.html" class="pill-ganti">Ganti Kata Sandi</a>
+                <a href="login.html" class="pill-keluar">Keluar</a>
+            </div>
         </div>
     </header>
 
@@ -206,12 +207,15 @@
     <!-- notifikasi berhasil/gagal -->
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    <!-- urutan penting: data-kas.js dulu, baru file halaman -->
+    <!-- Urutan: dashboard.js, tema.js, api.js, data-kas.js, sesi.js dimuat langsung.
+         jalankanHalaman() lalu mengambil data dari database (PHP), mengecek peran,
+         dan baru memuat skrip halaman ini. -->
     <script src="dashboard.js"></script>
+    <script src="tema.js"></script>
+    <script src="api.js"></script>
     <script src="data-kas.js"></script>
     <script src="sesi.js"></script>
-    <script>jagaHalaman('bendahara');</script>
-    <script src="data-jenis-iuran.js"></script>
+    <script>jalankanHalaman('bendahara', ['data-jenis-iuran.js']);</script>
 
 </body>
 </html>

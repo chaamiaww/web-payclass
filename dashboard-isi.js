@@ -35,18 +35,18 @@ const maksTransaksi = 5;
 
 // 3. Empat kartu ringkasan di bagian atas
 function tampilkanKartu() {
-    // Saldo dihitung dari semua transaksi, karena sisa kas terbawa dari semester sebelumnya
+    // Saldo dihitung oleh SQL dari semua transaksi, karena sisa kas terbawa dari semester sebelumnya
     kartuSaldo.textContent = formatRupiah(hitungSaldo());
 
-    // Total pemasukan dan pengeluaran hanya untuk semester berjalan
-    kartuPemasukan.textContent   = formatRupiah(hitungTotal('masuk', semesterBerjalan.mulai, semesterBerjalan.akhir));
-    kartuPengeluaran.textContent = formatRupiah(hitungTotal('keluar', semesterBerjalan.mulai, semesterBerjalan.akhir));
+    // Total pemasukan dan pengeluaran hanya untuk semester berjalan (hasil SUM di SQL)
+    kartuPemasukan.textContent   = formatRupiah(ringkasan.semester.masuk);
+    kartuPengeluaran.textContent = formatRupiah(ringkasan.semester.keluar);
 
     ketPemasukan.textContent   = 'Semester ' + semesterBerjalan.nama;
     ketPengeluaran.textContent = 'Semester ' + semesterBerjalan.nama;
 
     // Tunggakan = anggota yang belum membayar iuran wajib bulan ini
-    kartuTunggakan.textContent = hitungTunggakan(bulanSekarang, tahunSekarang) + ' anggota';
+    kartuTunggakan.textContent = jumlahTunggakan() + ' anggota';
     ketTunggakan.textContent   = 'Belum membayar ' + namaBulan[bulanSekarang - 1];
 }
 
@@ -77,14 +77,13 @@ function bulanDalamSemester() {
     return hasil;
 }
 
-// Menghitung total pemasukan dan pengeluaran dalam satu bulan
+// Total pemasukan dan pengeluaran dalam satu bulan (hasil GROUP BY di SQL)
 function hitungPerBulan(tahun, bulan) {
-    const awal  = tahun + '-' + duaDigit(bulan) + '-01';
-    const akhir = tahun + '-' + duaDigit(bulan) + '-31';
+    const hasil = ringkasanBulan(tahun + '-' + duaDigit(bulan));
 
     return {
-        pemasukan:   hitungTotal('masuk', awal, akhir),
-        pengeluaran: hitungTotal('keluar', awal, akhir)
+        pemasukan:   hasil.masuk,
+        pengeluaran: hasil.keluar
     };
 }
 
@@ -178,7 +177,7 @@ function tampilkanStatusIuran() {
     for (let i = 0; i < daftarAnggota.length; i++) {
         const anggota = daftarAnggota[i];
 
-        if (sudahBayar(anggota.nim, bulanSekarang, tahunSekarang, jenis.id)) {
+        if (!belumBayarBulanIni(anggota.nim)) {
             jumlahLunas = jumlahLunas + 1;
         } else {
             // Anggota yang belum bayar masuk ke daftar

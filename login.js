@@ -1,13 +1,14 @@
 // ===== login.js =====
-// Halaman Masuk. NIM harus terdaftar di Data Anggota; kata sandi wajib diisi.
-// (Pengecekan kata sandi yang sebenarnya dibuat nanti dengan PHP + MySQL.)
-// Membutuhkan data-kas.js dan sesi.js (dimuat lebih dulu di login.html)
+// Halaman Masuk. NIM dan kata sandi dikirim ke PHP (api/auth.php), yang mencocokkannya
+// dengan tabel anggota di database. Kata sandi tidak pernah dicek di browser.
+// Membutuhkan api.js dan sesi.js (dimuat lebih dulu di login.html)
 
 const inputNim = document.getElementById('nim');
 const inputPw  = document.getElementById('password');
 const mata     = document.getElementById('mata');
 const form     = document.querySelector('form');
 const pesan    = document.getElementById('pesan-login');
+const tombolMasuk = form.querySelector('button[type="submit"]');
 
 // lihat / sembunyikan kata sandi
 mata.addEventListener('click', function () {
@@ -28,7 +29,7 @@ mata.addEventListener('click', function () {
 });
 
 // tombol Masuk
-form.addEventListener('submit', function (e) {
+form.addEventListener('submit', async function (e) {
     e.preventDefault();
 
     const nim = inputNim.value.trim();
@@ -38,16 +39,15 @@ form.addEventListener('submit', function (e) {
         return;
     }
 
-    const anggota = cariAnggota(nim);
-    if (anggota === null) {
-        pesan.textContent = 'NIM belum terdaftar. Hubungi Bendahara kelas.';
-        return;
-    }
+    tombolMasuk.disabled = true;
+    pesan.textContent = '';
 
-    if (!simpanSesi(nim)) {
-        pesan.textContent = 'Gagal masuk. Browser tidak mengizinkan penyimpanan sesi.';
-        return;
+    try {
+        const hasil = await panggilApi('POST', 'auth.php?aksi=masuk', { nim: nim, password: inputPw.value }, { tanpaAlih: true });
+        // kata sandi awal (NIM) wajib diganti dulu sebelum memakai aplikasi
+        window.location.href = hasil.wajibGanti ? 'ganti-sandi.html' : halamanAwal(hasil.peran);
+    } catch (err) {
+        pesan.textContent = err.message;
+        tombolMasuk.disabled = false;
     }
-
-    window.location.href = halamanAwal(peranDari(anggota));
 });

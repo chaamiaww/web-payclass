@@ -1,7 +1,8 @@
 // ===== data-jenis-iuran.js =====
 // Halaman Jenis Iuran (FR-02): tambah, tampil, ubah, hapus, dan cari jenis iuran.
 // Jenis iuran = tagihan untuk PEMASUKAN (contoh: Kas Bulanan, Rp 10.000, Per Bulan).
-// Membutuhkan data-kas.js (dimuat lebih dulu di data-jenis-iuran.html)
+// Data disimpan di database lewat PHP (api/jenis-iuran.php).
+// Membutuhkan api.js dan data-kas.js (dimuat lebih dulu di data-jenis-iuran.html)
 
 
 // =====================================================
@@ -16,6 +17,7 @@ const pesanKosong  = ambil('pesan-kosong');
 const infoPaging   = ambil('info-paging');
 const tombolPaging = ambil('tombol-paging');
 const toastEl      = ambil('toast');
+const tombolSimpan = form.querySelector('button[type="submit"]');
 
 // Berapa baris per halaman
 const PER_HALAMAN = 5;
@@ -232,7 +234,7 @@ function buatPaging(totalHalaman) {
 // =====================================================
 // 7. Simpan form (tambah / ubah)
 // =====================================================
-form.addEventListener('submit', function (e) {
+form.addEventListener('submit', async function (e) {
     e.preventDefault();      // cegah halaman reload
     bersihkanError();
 
@@ -270,33 +272,26 @@ form.addEventListener('submit', function (e) {
         return;
     }
 
-    // ----- simpan -----
-    if (modeUbah) {
-        const jenis = cariJenis(idDiedit);
-        const lama = { nama: jenis.nama, nominal: jenis.nominal, periode: jenis.periode };
+    // ----- simpan ke database lewat PHP -----
+    tombolSimpan.disabled = true;
 
-        jenis.nama    = data.nama;
-        jenis.nominal = data.nominal;
-        jenis.periode = data.periode;
-
-        if (!simpanJenisIuran()) {
-            // gagal menyimpan: kembalikan seperti semula
-            jenis.nama    = lama.nama;
-            jenis.nominal = lama.nominal;
-            jenis.periode = lama.periode;
-            tampilToast('Data gagal disimpan.', 'gagal');
-            return;
+    try {
+        if (modeUbah) {
+            await panggilApi('PUT', 'jenis-iuran.php', { id: idDiedit, nama: data.nama, nominal: data.nominal, periode: data.periode });
+        } else {
+            await panggilApi('POST', 'jenis-iuran.php', data);
         }
-    } else {
-        data.id = nomorBerikut(daftarJenisIuran);
-        daftarJenisIuran.push(data);
+        await muatSemuaData();
+    } catch (err) {
+        tombolSimpan.disabled = false;
+        terapkanGalatServer(err, tampilError);       // pesan per kolom dari server (kalau ada)
+        tampilToast(err.message, 'gagal');
+        return;
+    }
 
-        if (!simpanJenisIuran()) {
-            daftarJenisIuran.pop();
-            tampilToast('Data gagal disimpan.', 'gagal');
-            return;
-        }
+    tombolSimpan.disabled = false;
 
+    if (!modeUbah) {
         kolomCari.value = '';                                       // hapus pencarian supaya data baru terlihat
         halaman = Math.ceil(daftarJenisIuran.length / PER_HALAMAN); // lompat ke halaman terakhir
     }
@@ -310,7 +305,7 @@ form.addEventListener('submit', function (e) {
 // =====================================================
 // 8. Tombol edit dan hapus di kolom Aksi
 // =====================================================
-tbody.addEventListener('click', function (e) {
+tbody.addEventListener('click', async function (e) {
 
     // ----- hapus -----
     const tombolHapus = e.target.closest('.hapus');
@@ -332,12 +327,11 @@ tbody.addEventListener('click', function (e) {
             return;
         }
 
-        const urutan = daftarJenisIuran.indexOf(jenis);
-        daftarJenisIuran.splice(urutan, 1);
-
-        if (!simpanJenisIuran()) {
-            daftarJenisIuran.splice(urutan, 0, jenis);
-            tampilToast('Data gagal dihapus.', 'gagal');
+        try {
+            await panggilApi('DELETE', 'jenis-iuran.php?id=' + id);
+            await muatSemuaData();
+        } catch (err) {
+            tampilToast(err.message, 'gagal');
             return;
         }
 

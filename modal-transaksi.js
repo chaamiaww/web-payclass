@@ -2,9 +2,9 @@
 // Form pop-up yang dipakai bersama oleh Dashboard dan Data Transaksi:
 //   - Catat / Ubah Pemasukan   (FR-03)
 //   - Catat / Ubah Pengeluaran (FR-04)
-//   - Kelola Keperluan         (tambah, ubah, hapus keperluan pengeluaran)
 //   - Notifikasi (toast) berhasil / gagal
-// Membutuhkan data-kas.js (dimuat lebih dulu).
+// Data disimpan di database lewat PHP (api/pembayaran.php dan api/pengeluaran.php).
+// Membutuhkan api.js dan data-kas.js (dimuat lebih dulu).
 //
 // Cara pakai di halaman:
 //   - tombol dengan atribut data-buka="masuk" atau data-buka="keluar" membuka form
@@ -77,11 +77,10 @@
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="pg-keperluan">Keperluan</label>
-                        <div class="baris-input">
-                            <select id="pg-keperluan"></select>
-                            <button type="button" class="btn-kelola" id="btn-kelola"><i class="bx bx-pencil"></i> Kelola</button>
-                        </div>
+                        <input type="text" id="pg-keperluan" list="daftar-keperluan" maxlength="150" autocomplete="off" placeholder="Contoh: Alat Tulis">
+                        <datalist id="daftar-keperluan"></datalist>
                         <div class="pesan-error" id="err-pg-keperluan"></div>
+                        <small>Pilih dari saran atau ketik keperluan baru</small>
                     </div>
                     <div class="dua-kolom">
                         <div class="form-group">
@@ -111,34 +110,6 @@
         </div>
     </div>
 
-    <div class="modal-overlay" id="modal-kelola">
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="judul-kelola">
-            <div class="modal-header">
-                <h3 id="judul-kelola">Kelola Keperluan Pengeluaran</h3>
-                <button type="button" class="modal-close" data-tutup aria-label="Tutup"><i class="bx bx-x"></i></button>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label for="kl-nama">Tambah keperluan baru</label>
-                    <div class="baris-input">
-                        <input type="text" id="kl-nama" placeholder="Contoh: Perlengkapan">
-                        <button type="button" class="btn btn-simpan" id="kl-tambah">Tambah</button>
-                    </div>
-                    <div class="pesan-error" id="err-kl-nama"></div>
-                </div>
-                <div class="tabel-bungkus">
-                    <table class="tabel-kelola">
-                        <thead><tr><th>Keperluan</th><th class="aksi">Aksi</th></tr></thead>
-                        <tbody id="kl-isi"></tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-batal" data-tutup>Tutup</button>
-            </div>
-        </div>
-    </div>
-
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     `;
 
@@ -152,7 +123,6 @@
 
     const modalMasuk  = $('modal-masuk');
     const modalKeluar = $('modal-keluar');
-    const modalKelola = $('modal-kelola');
     const formMasuk   = $('form-masuk');
     const formKeluar  = $('form-keluar');
     const toastEl     = $('toast');
@@ -181,11 +151,6 @@
 
     function tutup(modal) {
         modal.classList.remove('show');
-
-        // setelah Kelola Keperluan ditutup, pilihan keperluan di form pengeluaran diperbarui
-        if (modal === modalKelola) {
-            isiKeperluan($('pg-keperluan').value);
-        }
     }
 
     document.addEventListener('click', function (e) {
@@ -334,15 +299,16 @@
         $('pm-bulan').value = terpilih || (tahunSekarang + '-' + duaDigit(bulanSekarang));
     }
 
+    // Saran keperluan diambil dari keperluan yang pernah dipakai; boleh juga mengetik yang baru
     function isiKeperluan(terpilih) {
-        let isi = '<option value="">Pilih keperluan...</option>';
+        let isi = '';
 
         for (let i = 0; i < daftarKeperluan.length; i++) {
-            isi += '<option value="' + daftarKeperluan[i].id + '">' + esc(daftarKeperluan[i].nama) + '</option>';
+            isi += '<option value="' + esc(daftarKeperluan[i].nama) + '"></option>';
         }
 
-        $('pg-keperluan').innerHTML = isi;
-        $('pg-keperluan').value = terpilih ? String(terpilih) : '';
+        $('daftar-keperluan').innerHTML = isi;
+        $('pg-keperluan').value = terpilih || '';
     }
 
     // Mencari semester dari kode bulan, contoh: '2026-10' -> 'Ganjil 2026/2027'.
@@ -382,15 +348,6 @@
         }
     }
 
-    // Mengembalikan isi daftarTransaksi ke kondisi semula kalau penyimpanan gagal
-    function pulihkan(cadangan) {
-        daftarTransaksi.splice(0, daftarTransaksi.length);
-        for (let i = 0; i < cadangan.length; i++) {
-            daftarTransaksi.push(cadangan[i]);
-        }
-    }
-
-
     // ---------- 7. Form Pemasukan ----------
     window.bukaPemasukan = function (transaksi) {
         formMasuk.reset();
@@ -417,7 +374,7 @@
         $('pm-anggota').focus();
     };
 
-    formMasuk.addEventListener('submit', function (e) {
+    formMasuk.addEventListener('submit', async function (e) {
         e.preventDefault();
         bersihkanError(formMasuk);
 
@@ -483,28 +440,33 @@
             return;
         }
 
-        // ----- simpan -----
-        const cadangan = daftarTransaksi.slice();
+        // ----- simpan ke database lewat PHP -----
         const modeUbah = (idMasukDiedit !== null);
+        const tombol = formMasuk.querySelector('button[type="submit"]');
+        const kirim = {
+            tanggal: data.tanggal, nim: data.nim, idJenis: data.idJenis,
+            bulanIuran: data.bulanIuran, keterangan: data.keterangan, nominal: data.nominal
+        };
+        const petaKolom = { nim: 'pm-anggota', idJenis: 'pm-jenis', tanggal: 'pm-tanggal', nominal: 'pm-nominal', bulanIuran: 'pm-bulan' };
 
-        if (modeUbah) {
-            for (let i = 0; i < daftarTransaksi.length; i++) {
-                if (daftarTransaksi[i].id === idMasukDiedit) {
-                    data.id = idMasukDiedit;
-                    daftarTransaksi[i] = data;
-                }
+        tombol.disabled = true;
+
+        try {
+            if (modeUbah) {
+                kirim.id = idMasukDiedit;
+                await panggilApi('PUT', 'pembayaran.php', kirim);
+            } else {
+                await panggilApi('POST', 'pembayaran.php', kirim);
             }
-        } else {
-            data.id = nomorBerikut(daftarTransaksi);
-            daftarTransaksi.push(data);
-        }
-
-        if (!simpanTransaksi()) {
-            pulihkan(cadangan);
-            window.tampilToast('Data gagal disimpan.', 'gagal');
+            await muatSemuaData();
+        } catch (err) {
+            tombol.disabled = false;
+            terapkanGalatServer(err, function (kolom, teks) { tampilError(petaKolom[kolom], teks); });
+            window.tampilToast(err.message, 'gagal');
             return;
         }
 
+        tombol.disabled = false;
         tutup(modalMasuk);
         selesaiSimpan(modeUbah ? 'Data berhasil diubah' : 'Data berhasil disimpan');
     });
@@ -515,7 +477,7 @@
         formKeluar.reset();
         bersihkanError(formKeluar);
 
-        isiKeperluan(transaksi ? transaksi.idKeperluan : '');
+        isiKeperluan(transaksi ? transaksi.keperluan : '');
 
         if (transaksi) {
             idKeluarDiedit = transaksi.id;
@@ -533,7 +495,7 @@
         $('pg-keperluan').focus();
     };
 
-    formKeluar.addEventListener('submit', function (e) {
+    formKeluar.addEventListener('submit', async function (e) {
         e.preventDefault();
         bersihkanError(formKeluar);
 
@@ -542,7 +504,7 @@
             tipe: 'keluar',
             nim: '',
             idJenis: 0,
-            idKeperluan: Number($('pg-keperluan').value),
+            keperluan: $('pg-keperluan').value.trim(),
             bulanIuran: '',
             keterangan: $('pg-ket').value.trim(),
             nominal: ambilAngka($('pg-nominal').value)
@@ -550,8 +512,11 @@
 
         let adaError = false;
 
-        if (data.idKeperluan === 0) {
+        if (data.keperluan === '') {
             tampilError('pg-keperluan', 'Kolom ini wajib diisi');
+            adaError = true;
+        } else if (data.keperluan.length > 150) {
+            tampilError('pg-keperluan', 'Keperluan maksimal 150 huruf');
             adaError = true;
         }
         if (data.tanggal === '') {
@@ -583,181 +548,32 @@
             }
         }
 
-        const cadangan = daftarTransaksi.slice();
+        // ----- simpan ke database lewat PHP -----
         const modeUbah = (idKeluarDiedit !== null);
+        const tombol = formKeluar.querySelector('button[type="submit"]');
+        const kirim = { tanggal: data.tanggal, keperluan: data.keperluan, keterangan: data.keterangan, nominal: data.nominal };
+        const petaKolom = { keperluan: 'pg-keperluan', tanggal: 'pg-tanggal', nominal: 'pg-nominal' };
 
-        if (modeUbah) {
-            for (let i = 0; i < daftarTransaksi.length; i++) {
-                if (daftarTransaksi[i].id === idKeluarDiedit) {
-                    data.id = idKeluarDiedit;
-                    daftarTransaksi[i] = data;
-                }
+        tombol.disabled = true;
+
+        try {
+            if (modeUbah) {
+                kirim.id = idKeluarDiedit - GESER_ID_KELUAR;      // id asli di tabel pengeluaran
+                await panggilApi('PUT', 'pengeluaran.php', kirim);
+            } else {
+                await panggilApi('POST', 'pengeluaran.php', kirim);
             }
-        } else {
-            data.id = nomorBerikut(daftarTransaksi);
-            daftarTransaksi.push(data);
-        }
-
-        if (!simpanTransaksi()) {
-            pulihkan(cadangan);
-            window.tampilToast('Data gagal disimpan.', 'gagal');
+            await muatSemuaData();
+        } catch (err) {
+            tombol.disabled = false;
+            terapkanGalatServer(err, function (kolom, teks) { tampilError(petaKolom[kolom], teks); });
+            window.tampilToast(err.message, 'gagal');
             return;
         }
 
+        tombol.disabled = false;
         tutup(modalKeluar);
         selesaiSimpan(modeUbah ? 'Data berhasil diubah' : 'Data berhasil disimpan');
-    });
-
-
-    // ---------- 9. Kelola Keperluan (tambah, ubah, hapus) ----------
-    function tampilkanKeperluan() {
-        let isi = '';
-
-        for (let i = 0; i < daftarKeperluan.length; i++) {
-            const k = daftarKeperluan[i];
-            isi += '<tr>' +
-                '<td>' + esc(k.nama) + '</td>' +
-                '<td class="aksi">' +
-                    '<button type="button" class="ikon-aksi" data-ubah="' + k.id + '" title="Ubah"><i class="bx bx-pencil"></i></button>' +
-                    '<button type="button" class="ikon-aksi hapus" data-hapus="' + k.id + '" title="Hapus"><i class="bx bx-trash"></i></button>' +
-                '</td>' +
-                '</tr>';
-        }
-
-        if (isi === '') {
-            isi = '<tr><td colspan="2">Belum ada keperluan.</td></tr>';
-        }
-
-        $('kl-isi').innerHTML = isi;
-    }
-
-    // Nama keperluan tidak boleh kembar (huruf besar/kecil dianggap sama)
-    function namaKeperluanAda(nama, abaikanId) {
-        return daftarKeperluan.some(function (k) {
-            return k.id !== abaikanId && k.nama.toLowerCase() === nama.toLowerCase();
-        });
-    }
-
-    $('btn-kelola').addEventListener('click', function () {
-        $('kl-nama').value = '';
-        $('err-kl-nama').textContent = '';
-        tampilkanKeperluan();
-        buka(modalKelola);
-        $('kl-nama').focus();
-    });
-
-    $('kl-tambah').addEventListener('click', function () {
-        const nama = $('kl-nama').value.trim();
-
-        if (nama === '') {
-            $('err-kl-nama').textContent = 'Kolom ini wajib diisi';
-            return;
-        }
-        if (namaKeperluanAda(nama, 0)) {
-            $('err-kl-nama').textContent = 'Keperluan ini sudah ada';
-            return;
-        }
-
-        daftarKeperluan.push({ id: nomorBerikut(daftarKeperluan), nama: nama });
-
-        if (!simpanKeperluan()) {
-            daftarKeperluan.pop();
-            window.tampilToast('Data gagal disimpan.', 'gagal');
-            return;
-        }
-
-        $('kl-nama').value = '';
-        $('err-kl-nama').textContent = '';
-        tampilkanKeperluan();
-        window.tampilToast('Data berhasil disimpan', 'sukses');
-    });
-
-    $('kl-nama').addEventListener('input', function () {
-        $('err-kl-nama').textContent = '';
-    });
-
-    $('kl-isi').addEventListener('click', function (e) {
-
-        // ----- ubah nama -----
-        const tombolUbah = e.target.closest('[data-ubah]');
-        if (tombolUbah !== null) {
-            const id = Number(tombolUbah.dataset.ubah);
-            let target = null;
-
-            for (let i = 0; i < daftarKeperluan.length; i++) {
-                if (daftarKeperluan[i].id === id) {
-                    target = daftarKeperluan[i];
-                }
-            }
-            if (target === null) {
-                return;
-            }
-
-            const baru = prompt('Ubah nama keperluan:', target.nama);
-            if (baru === null) {
-                return;                                  // dibatalkan
-            }
-
-            const nama = baru.trim();
-            if (nama === '') {
-                window.tampilToast('Data gagal diubah. Nama tidak boleh kosong.', 'gagal');
-                return;
-            }
-            if (namaKeperluanAda(nama, id)) {
-                window.tampilToast('Data gagal diubah. Keperluan sudah ada.', 'gagal');
-                return;
-            }
-
-            const lama = target.nama;
-            target.nama = nama;
-
-            if (!simpanKeperluan()) {
-                target.nama = lama;
-                window.tampilToast('Data gagal diubah.', 'gagal');
-                return;
-            }
-
-            tampilkanKeperluan();
-            window.tampilToast('Data berhasil diubah', 'sukses');
-            return;
-        }
-
-        // ----- hapus -----
-        const tombolHapus = e.target.closest('[data-hapus]');
-        if (tombolHapus !== null) {
-            const id = Number(tombolHapus.dataset.hapus);
-            let urutan = -1;
-
-            for (let i = 0; i < daftarKeperluan.length; i++) {
-                if (daftarKeperluan[i].id === id) {
-                    urutan = i;
-                }
-            }
-            if (urutan < 0) {
-                return;
-            }
-
-            // aturan: data master yang masih dipakai transaksi tidak boleh dihapus
-            if (hitungPemakaianKeperluan(id) > 0) {
-                window.tampilToast('Tidak dapat dihapus karena masih digunakan oleh transaksi.', 'gagal');
-                return;
-            }
-
-            if (!confirm('Hapus keperluan "' + daftarKeperluan[urutan].nama + '"?')) {
-                return;
-            }
-
-            const dihapus = daftarKeperluan.splice(urutan, 1)[0];
-
-            if (!simpanKeperluan()) {
-                daftarKeperluan.splice(urutan, 0, dihapus);
-                window.tampilToast('Data gagal dihapus.', 'gagal');
-                return;
-            }
-
-            tampilkanKeperluan();
-            window.tampilToast('Data berhasil dihapus', 'sukses');
-        }
     });
 
 })();

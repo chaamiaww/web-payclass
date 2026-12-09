@@ -1,45 +1,16 @@
 // ===== sesi.js =====
-// Mengingat siapa yang sedang masuk (disimpan di sessionStorage, hilang saat tab ditutup)
-// dan menjaga halaman sesuai peran:
+// Mengetahui siapa yang sedang masuk dan menjaga halaman sesuai peran:
 //   - Bendahara  -> halaman pengelola (dashboard.html, data-anggota.html, dst.)
 //   - Anggota    -> halaman lihat saja (dashboard-anggota.html, riwayat-iuran.html)
-// Catatan: ini masih simulasi di sisi browser. Login yang sebenarnya dibuat nanti dengan PHP + MySQL.
-// Membutuhkan data-kas.js (dimuat lebih dulu).
+// Sesi login disimpan di SERVER (sesi PHP + cookie), bukan di browser.
+// Data pengguna yang sedang masuk dikirim server lewat api/data.php dan ditaruh di penggunaSaatIni.
+// Membutuhkan api.js dan data-kas.js (dimuat lebih dulu).
 
 (function () {
 
-    const kunciSesi = 'nimLogin';
-
-    function bacaNim() {
-        try {
-            return sessionStorage.getItem(kunciSesi);
-        } catch (err) {
-            return null;
-        }
-    }
-
-    // Mengembalikan true kalau berhasil menyimpan
-    window.simpanSesi = function (nim) {
-        try {
-            sessionStorage.setItem(kunciSesi, nim);
-            return true;
-        } catch (err) {
-            return false;
-        }
-    };
-
-    function hapusSesi() {
-        try {
-            sessionStorage.removeItem(kunciSesi);
-        } catch (err) {
-            // tidak ada yang perlu dilakukan
-        }
-    }
-
     // Anggota yang sedang masuk (null kalau belum masuk)
     window.penggunaLogin = function () {
-        const nim = bacaNim();
-        return nim === null ? null : cariAnggota(nim);
+        return penggunaSaatIni;
     };
 
     // Peran: jabatan Bendahara -> 'bendahara', selain itu -> 'anggota' (hanya lihat)
@@ -51,7 +22,22 @@
         return peran === 'bendahara' ? 'dashboard.html' : 'dashboard-anggota.html';
     };
 
-    // Dipanggil di awal setiap halaman.
+    // Keluar: hapus sesi di server, lalu kembali ke halaman login
+    async function keluar(e) {
+        e.preventDefault();
+
+        try {
+            await panggilApi('POST', 'auth.php?aksi=keluar', null, { tanpaAlih: true });
+        } catch (err) {
+            // sesi di server gagal dihapus: tetap kembali ke login, tapi beri tahu penyebabnya
+            window.alert('Keluar belum tercatat di server: ' + err.message);
+        }
+
+        window.location.replace('login.html');
+    }
+
+    // Dipanggil di awal setiap halaman. peranHalaman: 'bendahara', 'anggota',
+    // atau 'semua' (boleh dibuka peran apa pun asal sudah masuk, contoh: halaman Profil).
     // Mengembalikan data pengguna kalau boleh masuk, atau null kalau dialihkan.
     window.jagaHalaman = function (peranHalaman) {
         const pengguna = window.penggunaLogin();
@@ -62,7 +48,7 @@
         }
 
         const peran = window.peranDari(pengguna);
-        if (peran !== peranHalaman) {
+        if (peranHalaman !== 'semua' && peran !== peranHalaman) {
             window.location.replace(window.halamanAwal(peran));
             return null;
         }
@@ -71,18 +57,22 @@
         const nama   = document.querySelector('.user-name');
         const jabatan = document.querySelector('.user-role');
         const avatar = document.querySelector('.avatar');
-        const pil    = document.querySelector('.user-pill span');
+        const pil    = document.querySelector('.pill-nama');
+        const pilAvatar = document.querySelector('.pill-avatar');
 
         if (nama !== null)    { nama.textContent = pengguna.nama; }
         if (jabatan !== null) { jabatan.textContent = pengguna.jabatan; }
         if (avatar !== null)  { avatar.textContent = inisialNama(pengguna.nama).slice(0, 1); }
         if (pil !== null)     { pil.textContent = pengguna.nama.split(' ')[0]; }
+        if (pilAvatar !== null) { pilAvatar.textContent = inisialNama(pengguna.nama).slice(0, 1); }
 
-        // tombol Keluar menghapus sesi
-        const keluar = document.querySelector('.logout a');
-        if (keluar !== null) {
-            keluar.addEventListener('click', hapusSesi);
-        }
+        // tombol Keluar (dipasang sekali saja walau jagaHalaman dipanggil lebih dari sekali)
+        document.querySelectorAll('.logout a, .pill-keluar').forEach(function (tombol) {
+            if (tombol.dataset.terpasang !== '1') {
+                tombol.dataset.terpasang = '1';
+                tombol.addEventListener('click', keluar);
+            }
+        });
 
         return pengguna;
     };

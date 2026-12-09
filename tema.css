@@ -1,0 +1,477 @@
+/* ===== tema.css =====
+   Tema biru bersama untuk SEMUA halaman dalam (dasbor, data, laporan, riwayat).
+   Dimuat paling akhir, jadi menimpa warna lama tanpa mengubah dashboard.css,
+   konten.css, dan data-anggota.css. Ubah warna cukup di bagian 1.
+   Urutan isi: 1 variabel, 2 sidebar dan topbar, 3 kartu, 4 tabel dan form,
+               5 tombol dan modal, 6 mobile */
+
+
+/* 1. Variabel warna ------------------------------------------------------ */
+:root {
+    --primary-color: #1B468A;
+    --primary-color-light: #E8F0FB;
+    --active-text: #1B468A;
+    --sidebar-color: #F4F7FC;
+    --navy-muted: #C9D8F0;
+    --line: #DDE5F0;
+    --text-muted: #6B7280;
+    --danger: #B91C1C;
+    --biru-gelap: #0E2856;
+    --biru-muda: #E8F0FB;
+    --bayangan: 0 2px 10px rgba(14, 40, 86, .08);
+}
+
+body {
+    background: #F4F7FC;
+}
+
+
+/* 2. Sidebar dan topbar -------------------------------------------------- */
+.sidebar {
+    background: #fff;
+    border-right: 1px solid var(--line);
+}
+
+.sidebar header,
+.topbar {
+    background: var(--biru-gelap);
+}
+
+.search-pill,
+.user-pill {
+    background: rgba(255, 255, 255, .14);
+}
+
+.sidebar li a:hover {
+    background: var(--biru-muda);
+}
+
+.sidebar li.active a,
+.sidebar .nav-link.active a {
+    background: var(--biru-muda);
+}
+
+.sidebar li.active .icon,
+.sidebar li.active .text {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+.home h1 {
+    color: var(--biru-gelap);
+}
+
+
+/* 3. Kartu ringkasan dan panel ------------------------------------------- */
+.kartu,
+.panel {
+    box-shadow: var(--bayangan);
+}
+
+/* satu keluarga warna: biru untuk saldo dan pemasukan, merah lembut untuk pengeluaran */
+.kartu-saldo  { background: var(--primary-color); color: #fff; }
+.kartu-masuk  { background: var(--biru-muda); }
+.kartu-keluar { background: #FDECEC; }
+
+.kartu-masuk .ikon-kartu  { background: #2F6FD0; }
+.kartu-keluar .ikon-kartu { background: #D14B4B; }
+
+.batang-masuk,
+.titik-masuk    { background: #2F6FD0; }
+.batang-keluar,
+.titik-keluar   { background: #E58A8A; }
+
+.progres span   { background: #2F6FD0; }
+.avatar-kecil   { background: #2F6FD0; }
+
+.sambutan {
+    background: var(--primary-color);
+}
+
+
+/* 4. Tabel dan form ------------------------------------------------------ */
+.home th,
+.tabel-anggota th,
+.tabel-kelola th {
+    background: var(--biru-muda);
+    color: var(--biru-gelap);
+    font-weight: 600;
+}
+
+.home tbody tr:nth-child(even),
+.tabel-anggota tbody tr:nth-child(even) {
+    background: #F8FAFD;
+}
+
+.tabel-bungkus,
+.table-wrap {
+    background: #fff;
+    border-color: var(--line);
+    box-shadow: var(--bayangan);
+}
+
+.filter select,
+.filter input[type="date"],
+.filter input[type="search"],
+.search-main input {
+    border-color: var(--line);
+    border-radius: 10px;
+}
+
+.tab.aktif {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+.paging-item.aktif {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+
+/* 5. Tombol dan modal ---------------------------------------------------- */
+.tombol-utama,
+.btn-simpan,
+.btn-tambah {
+    background: var(--primary-color);
+    color: #fff;
+    border-radius: 10px;
+}
+
+.tombol-utama:hover,
+.btn-simpan:hover,
+.btn-tambah:hover {
+    background: var(--biru-gelap);
+}
+
+.tombol-tepi,
+.btn-batal {
+    border-radius: 10px;
+}
+
+.modal-kotak,
+.modal {
+    border-radius: 16px;
+}
+
+.modal-kepala,
+.modal-header {
+    background: var(--biru-muda);
+    border-bottom: 1px solid var(--line);
+}
+
+.modal-kepala h3,
+.modal-header h3 {
+    color: var(--biru-gelap);
+}
+
+.kolom select:focus,
+.kolom input:focus,
+.kolom textarea:focus,
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(27, 70, 138, .15);
+}
+
+/* kartu tunggakan tetap merah karena menandakan peringatan */
+.kartu-tunggak {
+    border-left-color: var(--danger);
+}
+
+
+/* dropdown: semua pilihan memakai bentuk yang sama dengan filter (tinggi 38px, sudut 10px) */
+.judul-bagian select,
+.kelompok-filter select,
+.filter select {
+    height: 38px;
+    padding: 0 12px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text-color);
+}
+
+.judul-bagian select:focus,
+.kelompok-filter select:focus,
+.filter select:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(27, 70, 138, .15);
+}
+
+/* dropdown di dalam pop-up form: sudut disamakan */
+.kolom select,
+.form-group select,
+.kolom input[type="text"],
+.kolom input[type="date"],
+.kolom textarea,
+.form-group input,
+.form-group textarea {
+    border-radius: 10px;
+}
+
+
+/* 7. Halaman Profil (profil-saya.html) ----------------------------------- */
+.kartu-profil {
+    max-width: 640px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--bayangan);
+    overflow: hidden;
+}
+
+.profil-kepala {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 24px;
+    background: var(--primary-color);
+    color: #fff;
+}
+
+.profil-avatar {
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .22);
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.profil-nama {
+    display: block;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.profil-lencana {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .18);
+    font-size: 13px;
+}
+
+.profil-daftar {
+    padding: 8px 24px 16px;
+}
+
+.profil-daftar > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.profil-daftar > div:last-child {
+    border-bottom: none;
+}
+
+.profil-daftar dt {
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+.profil-daftar dd {
+    font-size: 14px;
+    font-weight: 600;
+    text-align: right;
+    color: var(--text-color);
+}
+
+
+/* 8. Dropdown akun di bilah atas ------------------------------------------ */
+.user-pill {
+    position: relative;
+    padding: 0;
+}
+
+.pill-tombol {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 14px 0 4px;
+    border: none;
+    border-radius: 16px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.pill-tombol:hover,
+.user-pill.aktif .pill-tombol {
+    background: rgba(255, 255, 255, .16);
+}
+
+.pill-tombol:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.pill-avatar {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .25);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pill-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 160px;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(14, 40, 86, .2);
+    z-index: 80;
+}
+
+.pill-menu[hidden] {
+    display: none;
+}
+
+.pill-menu a {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: var(--text-color);
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.pill-menu a:hover {
+    background: var(--biru-muda);
+}
+
+.pill-menu .pill-keluar {
+    color: var(--danger);
+}
+
+
+/* 6. Mobile -------------------------------------------------------------- */
+@media (max-width: 768px) {
+
+    /* sidebar yang dibuka menimpa isi halaman, bukan mendorongnya */
+    .sidebar:not(.close) ~ .home {
+        margin-left: 80px;
+    }
+
+    .sidebar:not(.close) ~ .topbar {
+        left: 80px;
+    }
+
+    .sidebar:not(.close) {
+        box-shadow: 4px 0 18px rgba(14, 40, 86, .25);
+    }
+
+    .topbar {
+        padding: 0 12px;
+        gap: 10px;
+    }
+
+    .search-pill {
+        flex: 1;
+        width: auto;
+    }
+
+    .user-pill {
+        padding: 0 12px;
+    }
+
+    .home {
+        padding: 80px 14px 20px;
+    }
+
+    .home h1 {
+        font-size: 1.4rem;
+    }
+
+    .kartu,
+    .panel,
+    .panel-lebar {
+        min-width: 100%;
+    }
+
+    /* grafik dan tab dipadatkan supaya tidak melebihi lebar layar */
+    .grafik {
+        gap: 6px;
+    }
+
+    .pasang {
+        gap: 2px;
+    }
+
+    .batang {
+        width: 9px;
+    }
+
+    .kolom-grafik span {
+        font-size: 10px;
+    }
+
+    .tab-bar {
+        display: flex;
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+}
+
+
+/* 9. Layar pemuat data (api.js / data-kas.js) ------------------------------ */
+.muat-halaman {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(244, 247, 252, .96);
+}
+
+.muat-isi {
+    max-width: 380px;
+    padding: 24px;
+    text-align: center;
+    color: var(--text-color);
+}
+
+.muat-isi p {
+    margin-top: 12px;
+}
+
+.muat-galat {
+    color: var(--danger);
+    margin-bottom: 14px;
+}
+
+.muat-putar {
+    display: inline-block;
+    width: 34px;
+    height: 34px;
+    border: 4px solid var(--line);
+    border-top-color: var(--primary-color);
+    border-radius: 50%;
+    animation: putar .8s linear infinite;
+}
+
+@keyframes putar {
+    to { transform: rotate(360deg); }
+}

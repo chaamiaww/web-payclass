@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profil - Payclass</title>
+    <!-- css -->
+    <link rel="stylesheet" href="dashboard.css">
+    <!-- boxicon css -->
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <!-- gaya isi halaman: kartu, tabel, label -->
+    <link rel="stylesheet" href="konten.css">
+    <link rel="stylesheet" href="tema.css">
+</head>
+
+<body>
+    <nav class="sidebar">
+        <header>
+            <div class="image-text">
+                <span class="image">
+                    <img src="logo-payclass.png" alt="Logo PayClass">
+                </span>
+                <div class="text header-text">
+                    <span class="profession">Kas Kelas IF-1B</span>
+                </div>
+            </div>
+
+            <i class="bx bx-chevron-right toggle"></i>
+        </header>
+
+        <div class="menu-bar">
+            <div class="menu" data-peran="bendahara">
+
+                <p class="menu-label">MENU</p>
+                <ul class="menu-links">
+                    <li class="nav-link">
+                        <a href="dashboard.html">
+                            <i class="bx bx-home-alt icon"></i>
+                            <span class="text nav-text">Dasbor</span>
+                        </a>
+                    </li>
+                </ul>
+
+                <p class="menu-label">DATA UTAMA</p>
+                <ul class="menu-links">
+                    <li class="nav-link">
+                        <a href="data-anggota.html">
+                            <i class="bx bx-group icon"></i>
+                            <span class="text nav-text">Data Anggota</span>
+                        </a>
+                    </li>
+
+                    <!-- link diganti kalau halaman Jenis Iuran sudah jadi -->
+                    <li class="nav-link">
+                        <a href="data-jenis-iuran.html">
+                            <i class="bx bx-receipt icon"></i>
+                            <span class="text nav-text">Jenis Iuran</span>
+                        </a>
+                    </li>
+
+                    <li class="nav-link">
+                        <a href="data-transaksi.html">
+                            <i class="bx bx-transfer icon"></i>
+                            <span class="text nav-text">Data Transaksi</span>
+                        </a>
+                    </li>
+                </ul>
+
+                <ul class="menu-links menu-links-last">
+                    <li class="nav-link">
+                        <a href="laporan.html">
+                            <i class="bx bx-bar-chart-alt-2 icon"></i>
+                            <span class="text nav-text">Laporan</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            <div class="menu" data-peran="anggota">
+
+                <p class="menu-label">MENU</p>
+                <ul class="menu-links">
+                    <li class="nav-link">
+                        <a href="dashboard-anggota.html">
+                            <i class="bx bx-home-alt icon"></i>
+                            <span class="text nav-text">Dasbor</span>
+                        </a>
+                    </li>
+                    <li class="nav-link">
+                        <a href="riwayat-iuran.html">
+                            <i class="bx bx-history icon"></i>
+                            <span class="text nav-text">Riwayat Iuran</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="bottom-content">
+                <div class="user-profile">
+                    <div class="avatar">A</div>
+                    <div class="text user-info">
+                        <span class="user-name">Anggota</span>
+                        <span class="user-role">Anggota</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- bilah atas (anggota tidak punya kolom cari, karena hanya boleh melihat data sendiri) -->
+    <header class="topbar">
+        <div class="user-pill" id="menu-pengguna">
+            <button type="button" class="pill-tombol" aria-haspopup="true" aria-expanded="false" title="Menu akun">
+                <span class="pill-avatar">A</span>
+                <span class="pill-nama">Anggota</span>
+                <i class="bx bx-chevron-down"></i>
+            </button>
+            <div class="pill-menu" hidden>
+                <a href="profil-saya.html" class="pill-profil">Profil</a>
+                <a href="ganti-sandi.html" class="pill-ganti">Ganti Kata Sandi</a>
+                <a href="login.html" class="pill-keluar">Keluar</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- isi halaman -->
+    <main class="home">
+
+        <h1>Profil</h1>
+        <h4 class="sub">Data diri akun yang sedang masuk</h4>
+
+        <section class="kartu-profil" aria-label="Data profil">
+            <div class="profil-kepala">
+                <span class="profil-avatar" id="profil-avatar">?</span>
+                <div>
+                    <b class="profil-nama" id="profil-nama">-</b>
+                    <span class="profil-lencana" id="profil-jabatan">-</span>
+                </div>
+            </div>
+
+            <dl class="profil-daftar">
+                <div>
+                    <dt>Nama Lengkap</dt>
+                    <dd id="profil-nama-lengkap">-</dd>
+                </div>
+                <div>
+                    <dt>NIM</dt>
+                    <dd id="profil-nim">-</dd>
+                </div>
+                <div>
+                    <dt>Kelas</dt>
+                    <dd id="profil-kelas">-</dd>
+                </div>
+                <div>
+                    <dt>Jabatan</dt>
+                    <dd id="profil-jabatan-detail">-</dd>
+                </div>
+                <div>
+                    <dt>Peran Akses</dt>
+                    <dd id="profil-peran">-</dd>
+                </div>
+            </dl>
+        </section>
+
+    </main>
+
+    <!-- Urutan: dashboard.js, tema.js, api.js, data-kas.js, sesi.js dimuat langsung.
+         jalankanHalaman() lalu mengambil data dari database (PHP), mengecek peran,
+         dan baru memuat skrip halaman ini. -->
+    <script src="dashboard.js"></script>
+    <script src="tema.js"></script>
+    <script src="api.js"></script>
+    <script src="data-kas.js"></script>
+    <script src="sesi.js"></script>
+    <script>jalankanHalaman('semua', ['profil-saya.js']);</script>
+
+</body>
+
+</html>

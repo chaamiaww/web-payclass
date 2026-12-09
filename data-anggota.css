@@ -163,6 +163,10 @@ main h4 {
     color: var(--active-text);
 }
 
+.aksi-btn a.reset {
+    color: #B45309;
+}
+
 .aksi-btn a.hapus {
     color: var(--danger);
 }

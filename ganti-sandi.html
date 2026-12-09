@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ganti Kata Sandi - Payclass</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <link rel="stylesheet" href="login.css">
+</head>
+
+<body class="tanpa-navbar">
+    <div class="halaman">
+
+        <!-- kolom kiri: penjelasan -->
+        <section class="info">
+            <img src="logo-payclass.png" alt="Logo Payclass" class="logo">
+
+            <div class="info-isi">
+                <h1 class="judul">Amankan akunmu.</h1>
+                <p class="deskripsi" id="penjelasan">Buat kata sandi baru yang hanya kamu yang tahu.</p>
+
+                <ul class="fitur">
+                    <li><span class="ikon"><i class="bx bx-lock-alt"></i></span>Minimal 8 karakter</li>
+                    <li><span class="ikon"><i class="bx bx-text"></i></span>Mengandung huruf dan angka</li>
+                    <li><span class="ikon"><i class="bx bx-id-card"></i></span>Tidak boleh sama dengan NIM</li>
+                </ul>
+            </div>
+
+            <p class="footer-info">
+                Payclass &copy; 2026 &middot; Kelompok PBLIF1-PB07<br>
+                Teknik Informatika, Politeknik Negeri Batam
+            </p>
+        </section>
+
+        <!-- kolom kanan: form ganti kata sandi -->
+        <main class="panel">
+            <form id="form-sandi" novalidate>
+                <h2>Ganti Kata Sandi</h2>
+                <p class="sub-form" id="sub-form">Memuat data akun...</p>
+
+                <div class="kolom">
+                    <label for="sandi-lama">Kata Sandi Lama</label>
+                    <div class="input-box">
+                        <input type="password" id="sandi-lama" autocomplete="current-password" placeholder="Kata sandi saat ini">
+                        <i class="bx bx-show mata" data-untuk="sandi-lama"></i>
+                    </div>
+                    <p class="pesan-kolom" id="galat-sandi-lama"></p>
+                </div>
+
+                <div class="kolom">
+                    <label for="sandi-baru">Kata Sandi Baru</label>
+                    <div class="input-box">
+                        <input type="password" id="sandi-baru" autocomplete="new-password" placeholder="Minimal 8 karakter">
+                        <i class="bx bx-show mata" data-untuk="sandi-baru"></i>
+                    </div>
+                    <p class="pesan-kolom" id="galat-sandi-baru"></p>
+                </div>
+
+                <div class="kolom">
+                    <label for="sandi-ulang">Ulangi Kata Sandi Baru</label>
+                    <div class="input-box">
+                        <input type="password" id="sandi-ulang" autocomplete="new-password" placeholder="Ketik ulang kata sandi baru">
+                        <i class="bx bx-show mata" data-untuk="sandi-ulang"></i>
+                    </div>
+                    <p class="pesan-kolom" id="galat-sandi-ulang"></p>
+                </div>
+
+                <p class="pesan-login" id="pesan-sandi" role="alert"></p>
+                <button type="submit" class="btn btn-masuk" id="tombol-simpan">Simpan Kata Sandi</button>
+
+                <p class="tautan-bawah">
+                    <a href="login.html" id="tautan-bawah">Keluar</a>
+                </p>
+            </form>
+        </main>
+
+    </div>
+    <script src="api.js"></script>
+    <script src="sesi.js"></script>
+    <script src="ganti-sandi.js"></script>
+</body>
+
+</html>

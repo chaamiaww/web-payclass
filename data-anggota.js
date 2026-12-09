@@ -10,17 +10,10 @@ const pesanKosong  = document.getElementById('pesan-kosong');
 const infoPaging   = document.getElementById('info-paging');
 const tombolPaging = document.getElementById('tombol-paging');
 const toastEl      = document.getElementById('toast');
-
-// Nama "laci" tempat daftar anggota disimpan di browser
-const kunciSimpan = 'dataAnggota';
+const tombolSimpan = form.querySelector('button[type="submit"]');
 
 // Berapa baris per halaman
 const PER_HALAMAN = 5;
-
-// Daftar anggota awal (dipakai kalau belum ada yang tersimpan di browser)
-const dataAwal = [
-    { nim: '3312601044', nama: 'Ariel', jabatan: 'Ketua Kelas', kelas: 'IF-1B' }
-];
 
 // Penanda mode ubah: berisi NIM anggota yang sedang diubah (null = sedang menambah)
 let nimDiedit = null;
@@ -29,32 +22,10 @@ let nimDiedit = null;
 let halaman = 1;
 
 // =====================================================
-// 2. Penyimpanan (localStorage)
+// 2. Data anggota
 // =====================================================
-function ambilTersimpan() {
-    try {
-        const teks = localStorage.getItem(kunciSimpan);
-        if (teks === null) {
-            return dataAwal.slice();
-        }
-        return JSON.parse(teks);
-    } catch (err) {
-        return dataAwal.slice();
-    }
-}
-
-// Mengembalikan true kalau berhasil, false kalau gagal
-function simpan() {
-    try {
-        localStorage.setItem(kunciSimpan, JSON.stringify(daftar));
-        return true;
-    } catch (err) {
-        return false;
-    }
-}
-
-// Seluruh data anggota disimpan di sini; tabel selalu digambar ulang dari array ini
-let daftar = ambilTersimpan();
+// Data diambil dari database lewat PHP (api/anggota.php). Daftar anggota yang dipakai tabel adalah
+// daftarAnggota dari data-kas.js, yang dimuat ulang dari server setelah setiap perubahan.
 
 // =====================================================
 // 3. Notifikasi (toast) berhasil / gagal
@@ -166,10 +137,16 @@ function buatBaris(data) {
         <td class="col-aksi">
             <div class="aksi-btn">
                 <a href="#" title="Ubah" class="edit"><i class="bx bx-pencil"></i></a>
+                <a href="#" title="Reset kata sandi" class="reset"><i class="bx bx-key"></i></a>
                 <a href="#" title="Hapus" class="hapus"><i class="bx bx-trash"></i></a>
             </div>
         </td>
     `;
+
+    // akun yang sedang masuk mengganti kata sandi lewat menu Ganti Kata Sandi, bukan di sini
+    if (data.nim === penggunaSaatIni.nim) {
+        tr.querySelector('.reset').remove();
+    }
 
     // isi data pakai textContent (aman dari kode berbahaya)
     tr.querySelector('.td-nim').textContent       = data.nim;
@@ -188,7 +165,7 @@ function tampilkan() {
     const kata = kolomCari.value.trim().toLowerCase();
 
     // a. saring berdasarkan NIM atau nama
-    const hasil = daftar.filter(function (a) {
+    const hasil = daftarAnggota.filter(function (a) {
         return a.nim.toLowerCase().includes(kata) ||
                a.nama.toLowerCase().includes(kata);
     });
@@ -208,10 +185,10 @@ function tampilkan() {
     });
 
     // d. jumlah anggota di judul
-    jumlah.textContent = daftar.length;
+    jumlah.textContent = daftarAnggota.length;
 
     // e. pesan kosong: dibedakan antara "belum ada data" dan "pencarian tidak cocok"
-    if (daftar.length === 0) {
+    if (daftarAnggota.length === 0) {
         pesanKosong.textContent = 'Belum ada data anggota.';
         pesanKosong.hidden = false;
     } else if (hasil.length === 0) {
@@ -268,7 +245,7 @@ function buatPaging(totalHalaman) {
 // =====================================================
 // 8. Simpan form (tambah / ubah)
 // =====================================================
-form.addEventListener('submit', function (e) {
+form.addEventListener('submit', async function (e) {
     e.preventDefault();      // cegah halaman reload
     bersihkanError();
 
@@ -290,7 +267,7 @@ form.addEventListener('submit', function (e) {
     } else if (!/^\d{10}$/.test(data.nim)) {
         tampilError('nim', 'NIM harus berupa 10 digit angka');
         adaError = true;
-    } else if (!modeUbah && daftar.some(function (a) { return a.nim === data.nim; })) {
+    } else if (!modeUbah && daftarAnggota.some(function (a) { return a.nim === data.nim; })) {
         tampilError('nim', 'NIM ini sudah terdaftar');
         adaError = true;
     }
@@ -305,23 +282,24 @@ form.addEventListener('submit', function (e) {
         return;
     }
 
-    // ----- simpan -----
-    const cadangan = daftar.slice();         // untuk dibatalkan kalau penyimpanan gagal
+    // ----- simpan ke database lewat PHP -----
+    tombolSimpan.disabled = true;
 
-    if (modeUbah) {
-        daftar = daftar.map(function (a) {
-            return a.nim === nimDiedit ? data : a;
-        });
-    } else {
-        daftar.push(data);
-        kolomCari.value = '';                // hapus pencarian supaya anggota baru terlihat
-        halaman = Math.ceil(daftar.length / PER_HALAMAN);   // lompat ke halaman terakhir
+    try {
+        await panggilApi(modeUbah ? 'PUT' : 'POST', 'anggota.php', data);
+        await muatSemuaData();
+    } catch (err) {
+        tombolSimpan.disabled = false;
+        terapkanGalatServer(err, tampilError);       // pesan per kolom dari server (kalau ada)
+        tampilToast(err.message, 'gagal');
+        return;
     }
 
-    if (!simpan()) {
-        daftar = cadangan;
-        tampilToast('Data gagal disimpan.', 'gagal');
-        return;
+    tombolSimpan.disabled = false;
+
+    if (!modeUbah) {
+        kolomCari.value = '';                                       // hapus pencarian supaya anggota baru terlihat
+        halaman = Math.ceil(daftarAnggota.length / PER_HALAMAN);    // lompat ke halaman terakhir
     }
 
     tutupModal();
@@ -332,7 +310,7 @@ form.addEventListener('submit', function (e) {
 // =====================================================
 // 9. Tombol edit dan hapus di kolom Aksi
 // =====================================================
-tbody.addEventListener('click', function (e) {
+tbody.addEventListener('click', async function (e) {
 
     // ----- hapus -----
     const tombolHapus = e.target.closest('.hapus');
@@ -340,7 +318,7 @@ tbody.addEventListener('click', function (e) {
         e.preventDefault();
 
         const nim = tombolHapus.closest('tr').dataset.nim;
-        const anggota = daftar.find(function (a) { return a.nim === nim; });
+        const anggota = daftarAnggota.find(function (a) { return a.nim === nim; });
         if (anggota === undefined) return;
 
         // aturan: anggota yang sudah punya transaksi tidak boleh dihapus
@@ -354,17 +332,40 @@ tbody.addEventListener('click', function (e) {
             return;
         }
 
-        const cadangan = daftar.slice();
-        daftar = daftar.filter(function (a) { return a.nim !== nim; });
-
-        if (!simpan()) {
-            daftar = cadangan;
-            tampilToast('Data gagal dihapus.', 'gagal');
+        try {
+            await panggilApi('DELETE', 'anggota.php?nim=' + encodeURIComponent(nim));
+            await muatSemuaData();
+        } catch (err) {
+            tampilToast(err.message, 'gagal');
             return;
         }
 
         tampilkan();
         tampilToast('Data berhasil dihapus', 'sukses');
+        return;
+    }
+
+    // ----- reset kata sandi -----
+    const tombolReset = e.target.closest('.reset');
+    if (tombolReset !== null) {
+        e.preventDefault();
+
+        const nim = tombolReset.closest('tr').dataset.nim;
+        const anggota = daftarAnggota.find(function (a) { return a.nim === nim; });
+        if (anggota === undefined) return;
+
+        if (!confirm('Reset kata sandi ' + anggota.nama + ' ke NIM? Anggota wajib menggantinya saat masuk berikutnya.')) {
+            return;
+        }
+
+        try {
+            await panggilApi('POST', 'anggota.php?aksi=reset-sandi', { nim: nim });
+        } catch (err) {
+            tampilToast(err.message, 'gagal');
+            return;
+        }
+
+        tampilToast('Kata sandi direset ke NIM. Beri tahu anggota untuk masuk dan menggantinya.', 'sukses');
         return;
     }
 
@@ -374,7 +375,7 @@ tbody.addEventListener('click', function (e) {
         e.preventDefault();
 
         const nim = tombolEdit.closest('tr').dataset.nim;
-        const anggota = daftar.find(function (a) { return a.nim === nim; });
+        const anggota = daftarAnggota.find(function (a) { return a.nim === nim; });
         if (anggota === undefined) return;
 
         // isi form dengan data anggota itu

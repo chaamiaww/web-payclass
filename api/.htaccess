@@ -1,0 +1,7 @@
+# Respons API sudah mengirim header keamanannya sendiri dari PHP (config/helper.php).
+# Header dari .htaccess di folder utama dibuang di sini supaya tidak muncul dua kali.
+<IfModule mod_headers.c>
+    Header always unset X-Frame-Options
+    Header always unset X-Content-Type-Options
+    Header always unset Referrer-Policy
+</IfModule>

@@ -32,10 +32,8 @@ function bulanTunggakan(jenis) {
     const hasil = [];
 
     for (let i = 0; i < kode.length; i++) {
-        const bulan = Number(kode[i].slice(5, 7));
-        const tahun = Number(kode[i].slice(0, 4));
-
-        if (kode[i] <= kodeSekarang && !sudahBayar(saya.nim, bulan, tahun, jenis.id)) {
+        // sudah atau belum dibayar ditentukan oleh SQL (ringkasan.bulanDibayarSaya)
+        if (kode[i] <= kodeSekarang && !sudahBayarSaya(kode[i])) {
             hasil.push(kode[i]);
         }
     }
@@ -51,19 +49,11 @@ function tampilkanSambutan() {
 }
 
 function tampilkanKartu() {
-    // saldo kas kelas (dihitung dari semua transaksi)
+    // saldo kas kelas (dihitung oleh SQL dari semua transaksi)
     ambil('saldo-kas').textContent = formatRupiah(hitungSaldo());
 
-    // total iuran saya pada semester ini
-    let total = 0;
-    const milikku = pembayaranSaya();
-
-    for (let i = 0; i < milikku.length; i++) {
-        if (milikku[i].tanggal >= semesterIni.mulai && milikku[i].tanggal <= semesterIni.akhir) {
-            total = total + milikku[i].nominal;
-        }
-    }
-    ambil('total-saya').textContent = formatRupiah(total);
+    // total iuran saya pada semester ini (hasil SUM di SQL)
+    ambil('total-saya').textContent = formatRupiah(ringkasan.totalSayaSemester);
     ambil('ket-total').textContent = 'Semester ' + semesterIni.nama;
 
     // status iuran bulan ini dan tunggakan (memakai iuran bulanan wajib)
@@ -78,7 +68,7 @@ function tampilkanKartu() {
         return;
     }
 
-    const lunas = sudahBayar(saya.nim, bulanSekarang, tahunSekarang, jenis.id);
+    const lunas = sudahBayarSaya(kodeSekarang);
 
     ambil('status-saya').innerHTML = lunas
         ? '<span class="lbl lbl-hijau">Lunas</span>'
@@ -158,7 +148,7 @@ function tampilkanPengeluaran() {
         total = total + t.nominal;
         isi += '<tr>' +
             '<td>' + formatTanggal(t.tanggal) + '</td>' +
-            '<td>' + esc(cariNamaKeperluan(t.idKeperluan)) + '</td>' +
+            '<td>' + esc(t.keperluan) + '</td>' +
             '<td>' + (t.keterangan ? esc(t.keterangan) : '-') + '</td>' +
             '<td class="teks-merah">- ' + formatRupiah(t.nominal) + '</td>' +
             '</tr>';

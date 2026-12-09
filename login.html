@@ -4,28 +4,79 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Payclass</title>
+    <link rel="stylesheet" href="gaya-depan.css">
     <link rel="stylesheet" href="login.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
 </head>
 <body>
-    <div class="wrapper">
-        <img src="logo-payclass.png" alt="Logo Payclass" class="logo">
-        <form>
-              <h1>Masuk</h1>
-            <div class="input-box">
-                <input type="text" id="nim" placeholder="NIM">
-                <i class="bx bx-user"></i>
+    <header class="navbar navbar-login">
+        <div class="navbar-isi">
+            <a class="navbar-logo" href="index.html"><img src="logo-payclass.png" alt="PayClass"></a>
+            <button class="navbar-toggle" id="menu-toggle" type="button" aria-label="Buka menu" aria-expanded="false"><i class="bx bx-menu"></i></button>
+            <nav class="navbar-menu" id="menu-utama" aria-label="Menu utama">
+                <a href="index.html">Beranda</a>
+                <a href="profil.html">Profil Pengembang</a>
+                <a href="kontak.html">Kontak</a>
+                <a class="navbar-masuk" href="login.html">Masuk</a>
+            </nav>
+        </div>
+    </header>
+    <div class="halaman">
+
+        <!-- kolom kiri: deskripsi aplikasi -->
+        <section class="info">
+            <img src="logo-payclass.png" alt="Logo Payclass" class="logo">
+
+            <div class="info-isi">
+                <h1 class="judul">Kelola kas kelas lebih mudah dan transparan.</h1>
+                <p class="deskripsi">Catat iuran dan pengeluaran, pantau saldo, dan lihat status pembayaran dalam satu aplikasi.</p>
+
+                <ul class="fitur">
+                    <li><span class="ikon"><i class="bx bx-wallet"></i></span>Catat iuran dan pengeluaran kas</li>
+                    <li><span class="ikon"><i class="bx bx-bar-chart-alt-2"></i></span>Saldo dan tunggakan dihitung otomatis</li>
+                    <li><span class="ikon"><i class="bx bx-group"></i></span>Pantau status iuran setiap anggota</li>
+                    <li><span class="ikon"><i class="bx bx-shield-quarter"></i></span>Akses sesuai peran: Bendahara dan Anggota</li>
+                </ul>
             </div>
-            <div class="input-box">
-                <input type="password" id="password" placeholder="Kata Sandi">
-                <i class="bx bx-show" id="mata"></i>
-            </div>
-            <p class="pesan-login" id="pesan-login" role="alert"></p>
-            <button type="submit" class="btn btn-masuk">Masuk</button>
-        </form>
+
+            <p class="footer-info">
+                Payclass &copy; 2026 &middot; Kelompok PBLIF1-PB07<br>
+                Teknik Informatika, Politeknik Negeri Batam
+            </p>
+        </section>
+
+        <!-- kolom kanan: form masuk -->
+        <main class="panel">
+            <form>
+                <h2>Masuk</h2>
+                <p class="sub-form">Gunakan NIM dan kata sandi kamu.</p>
+
+                <div class="kolom">
+                    <label for="nim">NIM</label>
+                    <div class="input-box">
+                        <input type="text" id="nim" placeholder="Masukkan NIM">
+                        <i class="bx bx-user"></i>
+                    </div>
+                </div>
+
+                <div class="kolom">
+                    <label for="password">Kata Sandi</label>
+                    <div class="input-box">
+                        <input type="password" id="password" placeholder="Masukkan kata sandi">
+                        <i class="bx bx-show" id="mata"></i>
+                    </div>
+                </div>
+
+                <p class="pesan-login" id="pesan-login" role="alert"></p>
+                <button type="submit" class="btn btn-masuk">Masuk</button>
+            </form>
+        </main>
+
     </div>
-    <script src="data-kas.js"></script>
+    <script src="api.js"></script>
     <script src="sesi.js"></script>
+    <script src="navigasi.js"></script>
     <script src="login.js"></script>
 </body>
 </html>

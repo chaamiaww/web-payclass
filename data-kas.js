@@ -1,14 +1,20 @@
 // ===== data-kas.js =====
-// Sumber data bersama untuk Dashboard, Data Transaksi (dan nanti Laporan, Jenis Iuran).
-// Semua data disimpan di localStorage browser, jadi tidak hilang saat halaman di-refresh.
-// Nanti di tahap database, bagian "bacaData" dan "simpanData" diganti dengan PHP + MySQL.
+// Sumber data bersama untuk semua halaman dalam (Dashboard, Data Anggota, Jenis Iuran, Transaksi, Laporan).
+// Data diambil dari database MySQL lewat PHP (api/data.php) saat halaman dibuka, lalu disimpan
+// di array berikut selama halaman terbuka. Setiap tambah/ubah/hapus dikirim ke PHP, lalu data
+// dimuat ulang dari server, jadi tampilan selalu sama dengan isi database.
 //
-// Empat "laci" data di localStorage:
-//   dataAnggota    : { nim, nama, jabatan, kelas }              (dikelola halaman Data Anggota)
-//   dataJenisIuran : { id, nama, nominal, periode }             (tagihan, untuk PEMASUKAN)
-//   dataKeperluan  : { id, nama }                               (alasan, untuk PENGELUARAN)
-//   dataTransaksi  : { id, tanggal, tipe, nim, idJenis, idKeperluan, bulanIuran, keterangan, nominal }
-//                    tipe = 'masuk' atau 'keluar'
+//   daftarAnggota    : { nim, nama, jabatan, kelas }                    <- tabel anggota
+//   daftarJenisIuran : { id, nama, nominal, periode }                   <- tabel jenis_iuran
+//   daftarTransaksi  : { id, tanggal, tipe, nim, idJenis, idKeperluan, keperluan,
+//                        bulanIuran, keterangan, nominal }              <- tabel pembayaran (tipe 'masuk')
+//                                                                          dan pengeluaran (tipe 'keluar')
+//   daftarKeperluan  : { id, nama }  daftar pilihan, disusun dari teks keperluan yang pernah dipakai
+//
+// Angka rekap (saldo, total semester, per bulan, tunggakan, status Lunas) TIDAK dihitung di browser.
+// Semuanya dihitung oleh query SQL di PHP (config/laporan.php) dan diterima lewat api/data.php
+// sebagai "ringkasan", lalu dipakai halaman dasbor. Halaman Laporan memanggil api/laporan.php.
+// Membutuhkan api.js (dimuat lebih dulu).
 
 
 // 1. Daftar nama bulan (urutan ke-0 = Januari)
@@ -94,176 +100,171 @@ function inisialNama(nama) {
 }
 
 
-// 6. Membaca dan menyimpan ke localStorage ----------------------------------
+// 6. Data dari server (database MySQL) ------------------------------------------
 
-function bacaData(kunci, awal) {
-    try {
-        const teks = localStorage.getItem(kunci);
-        if (teks === null) {
-            return awal;
+let daftarAnggota    = [];
+let daftarJenisIuran = [];
+let daftarKeperluan  = [];
+let daftarTransaksi  = [];
+
+// Pengguna yang sedang masuk (diisi dari server, null kalau belum masuk)
+let penggunaSaatIni = null;
+
+// Hasil perhitungan SQL dari server untuk dasbor (diisi oleh terapkanData):
+//   saldo, semester {masuk, keluar, saldoAwal}, perBulan [{bulan, masuk, keluar}],
+//   tunggakan {idJenis, bulan, jumlah, belumBayar[]}, bulanDibayarSaya[]
+let ringkasan = null;
+
+// Pembayaran (pemasukan) dan pengeluaran ada di dua tabel dengan nomor id masing-masing.
+// Supaya id di tampilan tidak bentrok, id pengeluaran digeser sebesar angka ini.
+//   pemasukan : id = id_bayar
+//   pengeluaran: id = GESER_ID_KELUAR + id_keluar
+const GESER_ID_KELUAR = 1000000;
+
+// Id asli di database (untuk dikirim ke PHP)
+function idAsli(transaksi) {
+    return transaksi.tipe === 'masuk' ? transaksi.id : transaksi.id - GESER_ID_KELUAR;
+}
+
+function bentukTransaksiMasuk(p) {
+    return {
+        id: p.id, tanggal: p.tanggal, tipe: 'masuk', nim: p.nim, idJenis: p.idJenis,
+        idKeperluan: 0, keperluan: '', bulanIuran: p.bulanIuran, keterangan: p.keterangan, nominal: p.nominal
+    };
+}
+
+function bentukTransaksiKeluar(p) {
+    return {
+        id: GESER_ID_KELUAR + p.id, tanggal: p.tanggal, tipe: 'keluar', nim: '', idJenis: 0,
+        idKeperluan: 0, keperluan: p.keperluan, bulanIuran: '', keterangan: p.keterangan, nominal: p.nominal
+    };
+}
+
+// Pilihan keperluan disusun dari teks keperluan pada pengeluaran (huruf besar/kecil dianggap sama)
+function bangunDaftarKeperluan() {
+    const sudah = {};
+    const nama = [];
+
+    daftarTransaksi.forEach(function (t) {
+        if (t.tipe === 'keluar' && !sudah[t.keperluan.toLowerCase()]) {
+            sudah[t.keperluan.toLowerCase()] = true;
+            nama.push(t.keperluan);
         }
-        return JSON.parse(teks);
-    } catch (err) {
-        return awal;
-    }
-}
+    });
 
-// Mengembalikan true kalau berhasil, false kalau gagal
-function simpanData(kunci, nilai) {
-    try {
-        localStorage.setItem(kunci, JSON.stringify(nilai));
-        return true;
-    } catch (err) {
-        return false;
-    }
-}
+    nama.sort(function (a, b) { return a.localeCompare(b, 'id'); });
+    daftarKeperluan = nama.map(function (n, i) { return { id: i + 1, nama: n }; });
 
-// Mengisi data awal HANYA kalau laci itu belum pernah dibuat
-function isiAwal(kunci, nilai) {
-    try {
-        if (localStorage.getItem(kunci) === null) {
-            localStorage.setItem(kunci, JSON.stringify(nilai));
+    daftarTransaksi.forEach(function (t) {
+        if (t.tipe === 'keluar') {
+            t.idKeperluan = idKeperluanDari(t.keperluan);
         }
-    } catch (err) {
-        // localStorage tidak tersedia: data awal tetap dipakai dari memori
-    }
+    });
 }
 
-
-// 7. Data awal (contoh) -----------------------------------------------------
-
-const seedAnggota = [
-    { nim: '3312601044', nama: 'Ariel',             jabatan: 'Ketua Kelas', kelas: 'IF-1B' },
-    { nim: '3312601045', nama: 'Charisa Dwi Putri', jabatan: 'Bendahara',   kelas: 'IF-1B' },
-    { nim: '3312601046', nama: 'Budi Utomo',        jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601047', nama: 'Siti Aminah',       jabatan: 'Sekretaris',  kelas: 'IF-1B' },
-    { nim: '3312601048', nama: 'Rizky Pratama',     jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601049', nama: 'Dewi Lestari',      jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601050', nama: 'Andi Saputra',      jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601051', nama: 'Nur Halimah',       jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601052', nama: 'Fajar Nugroho',     jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601053', nama: 'Maya Sari',         jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601054', nama: 'Dimas Prasetyo',    jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601055', nama: 'Putri Rahayu',      jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601056', nama: 'Hendra Wijaya',     jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601057', nama: 'Lina Marlina',      jabatan: 'Anggota',     kelas: 'IF-1B' },
-    { nim: '3312601058', nama: 'Yoga Permana',      jabatan: 'Anggota',     kelas: 'IF-1B' }
-];
-
-// Jenis iuran = tagihan untuk PEMASUKAN
-const seedJenisIuran = [
-    { id: 1, nama: 'Kas Bulanan',    nominal: 10000, periode: 'Per Bulan' },
-    { id: 2, nama: 'Iuran Kegiatan', nominal: 20000, periode: 'Per Semester' },
-    { id: 3, nama: 'Kas Tambahan',   nominal: 5000,  periode: 'Per Bulan' }
-];
-
-// Keperluan = alasan untuk PENGELUARAN (bisa ditambah, diubah, dihapus lewat tombol Kelola)
-const seedKeperluan = [
-    { id: 1, nama: 'Alat Tulis' },
-    { id: 2, nama: 'Fotokopi' },
-    { id: 3, nama: 'Konsumsi' },
-    { id: 4, nama: 'Kegiatan Kelas' }
-];
-
-// Membuat transaksi contoh dari daftar anggota yang ada
-function buatTransaksiAwal(anggota) {
-    const hasil = [];
-    const bulanDenganData = [5, 6, 7, 8, 9, 10];                  // Mei - Oktober
-    const jumlahPembayar = { 5: 11, 6: 12, 7: 13, 8: 13, 9: 12, 10: 9 };
-
-    // Pemasukan: setiap bulan beberapa anggota membayar Kas Bulanan (jenis id 1)
-    for (let i = 0; i < bulanDenganData.length; i++) {
-        const bulan = bulanDenganData[i];
-        const banyak = Math.min(jumlahPembayar[bulan], anggota.length);
-
-        for (let j = 0; j < banyak; j++) {
-            hasil.push({
-                tanggal: buatTanggal(bulan, j + 1),
-                tipe: 'masuk',
-                nim: anggota[j].nim,
-                idJenis: 1,
-                idKeperluan: 0,
-                bulanIuran: tahunData + '-' + duaDigit(bulan),
-                keterangan: '',
-                nominal: 10000
-            });
+function idKeperluanDari(nama) {
+    for (let i = 0; i < daftarKeperluan.length; i++) {
+        if (daftarKeperluan[i].nama.toLowerCase() === nama.toLowerCase()) {
+            return daftarKeperluan[i].id;
         }
     }
-
-    // Pemasukan: 12 anggota membayar Iuran Kegiatan (per semester, jenis id 2) untuk semester Ganjil 2026/2027
-    const banyakKegiatan = Math.min(12, anggota.length);
-
-    for (let j = 0; j < banyakKegiatan; j++) {
-        hasil.push({
-            tanggal: buatTanggal(8, j + 2),
-            tipe: 'masuk',
-            nim: anggota[j].nim,
-            idJenis: 2,
-            idKeperluan: 0,
-            bulanIuran: tahunData + '-08',
-            keterangan: '',
-            nominal: 20000
-        });
-    }
-
-    // Pengeluaran (15 data). idKeperluan: 1 Alat Tulis, 2 Fotokopi, 3 Konsumsi, 4 Kegiatan Kelas
-    const pengeluaran = [
-        ['2026-05-20', 1, 'Beli spidol & penghapus',          45000],
-        ['2026-05-28', 2, 'Fotokopi soal latihan',            35000],
-        ['2026-06-05', 3, 'Konsumsi rapat akhir semester',    60000],
-        ['2026-06-18', 4, 'Perlengkapan perpisahan semester', 80000],
-        ['2026-07-02', 1, 'Beli penghapus papan tulis',       25000],
-        ['2026-07-15', 2, 'Fotokopi materi',                  60000],
-        ['2026-07-25', 3, 'Konsumsi kerja bakti kelas',       50000],
-        ['2026-08-14', 4, 'Lomba 17 Agustus antar kelas',     90000],
-        ['2026-08-20', 1, 'Spidol dan kertas HVS',            30000],
-        ['2026-09-03', 2, 'Fotokopi modul praktikum',         40000],
-        ['2026-09-10', 2, 'Cetak tugas kelompok',             70000],
-        ['2026-09-22', 3, 'Konsumsi rapat kelas',             55000],
-        ['2026-10-02', 1, 'Beli lakban dan stapler',          20000],
-        ['2026-10-08', 3, 'Konsumsi rapat kelas',             85000],
-        ['2026-10-15', 4, 'Perlengkapan kegiatan kelas',      75000]
-    ];
-
-    for (let p = 0; p < pengeluaran.length; p++) {
-        hasil.push({
-            tanggal: pengeluaran[p][0],
-            tipe: 'keluar',
-            nim: '',
-            idJenis: 0,
-            idKeperluan: pengeluaran[p][1],
-            bulanIuran: '',
-            keterangan: pengeluaran[p][2],
-            nominal: pengeluaran[p][3]
-        });
-    }
-
-    // Beri nomor id urut
-    for (let k = 0; k < hasil.length; k++) {
-        hasil[k].id = k + 1;
-    }
-
-    return hasil;
+    return 0;
 }
 
-// Isi laci data kalau belum ada (urutannya penting: anggota dulu, baru transaksi)
-isiAwal('dataAnggota', seedAnggota);
-isiAwal('dataJenisIuran', seedJenisIuran);
-isiAwal('dataKeperluan', seedKeperluan);
+// Memasukkan data dari server ke array yang dipakai halaman
+function terapkanData(data) {
+    penggunaSaatIni  = data.pengguna;
+    ringkasan        = data.ringkasan;
+    daftarAnggota    = data.anggota;
+    daftarJenisIuran = data.jenisIuran;
+    daftarTransaksi  = data.pembayaran.map(bentukTransaksiMasuk).concat(data.pengeluaran.map(bentukTransaksiKeluar));
+    bangunDaftarKeperluan();
+}
 
-// Daftar yang dipakai halaman-halaman
-let daftarAnggota    = bacaData('dataAnggota', seedAnggota);
-let daftarJenisIuran = bacaData('dataJenisIuran', seedJenisIuran);
-let daftarKeperluan  = bacaData('dataKeperluan', seedKeperluan);
+// Mengambil semua data dari server. Dipanggil saat halaman dibuka dan setelah setiap perubahan data.
+// Bulan berjalan dan semester berjalan dikirim ke server supaya ringkasan dasbor dihitung untuk periode itu.
+async function muatSemuaData() {
+    const semester = ambilSemesterBerjalan();
+    const parameter = new URLSearchParams({
+        bulan: tahunSekarang + '-' + duaDigit(bulanSekarang),
+        mulai: semester.mulai,
+        akhir: semester.akhir
+    });
 
-isiAwal('dataTransaksi', buatTransaksiAwal(daftarAnggota));
-let daftarTransaksi  = bacaData('dataTransaksi', buatTransaksiAwal(daftarAnggota));
+    const data = await panggilApi('GET', 'data.php?' + parameter.toString());
+    terapkanData(data);
+}
 
 
-// 8. Fungsi simpan per daftar -------------------------------------------------
-function simpanTransaksi() { return simpanData('dataTransaksi', daftarTransaksi); }
-function simpanKeperluan() { return simpanData('dataKeperluan', daftarKeperluan); }
-function simpanJenisIuran() { return simpanData('dataJenisIuran', daftarJenisIuran); }
+// 7. Memulai halaman dalam ------------------------------------------------------
+// Dipakai di bagian bawah setiap halaman dalam:
+//   jalankanHalaman('bendahara', ['modal-transaksi.js', 'dashboard-isi.js']);
+// Urutannya: ambil data dari server -> cek peran -> baru jalankan skrip halaman.
+// Dengan begitu skrip halaman selalu menemukan data yang sudah lengkap.
+
+function tampilPemuat(pesan) {
+    let pemuat = document.getElementById('muat-halaman');
+
+    if (pemuat === null) {
+        pemuat = document.createElement('div');
+        pemuat.id = 'muat-halaman';
+        pemuat.className = 'muat-halaman';
+        pemuat.setAttribute('role', 'status');
+        document.body.appendChild(pemuat);
+    }
+
+    pemuat.innerHTML = '<div class="muat-isi"><span class="muat-putar"></span><p></p></div>';
+    pemuat.querySelector('p').textContent = pesan || 'Memuat data...';
+}
+
+function sembunyiPemuat() {
+    const pemuat = document.getElementById('muat-halaman');
+    if (pemuat !== null) {
+        pemuat.remove();
+    }
+}
+
+function tampilGalatMuat(err) {
+    const pemuat = document.getElementById('muat-halaman');
+    if (pemuat === null) {
+        return;
+    }
+
+    pemuat.innerHTML = '<div class="muat-isi"><p class="muat-galat"></p><button type="button" class="btn btn-simpan">Coba Lagi</button></div>';
+    pemuat.querySelector('p').textContent = err && err.message ? err.message : 'Data gagal dimuat.';
+    pemuat.querySelector('button').addEventListener('click', function () {
+        window.location.reload();
+    });
+}
+
+function muatSkrip(alamat) {
+    return new Promise(function (selesai, gagal) {
+        const el = document.createElement('script');
+        el.src = alamat;
+        el.async = false;
+        el.onload = selesai;
+        el.onerror = function () { gagal(new Error('Gagal memuat ' + alamat)); };
+        document.body.appendChild(el);
+    });
+}
+
+function jalankanHalaman(peranHalaman, daftarSkrip) {
+    tampilPemuat();
+
+    muatSemuaData()
+        .then(function () {
+            // belum masuk atau peran tidak cocok: jagaHalaman mengalihkan halaman
+            if (jagaHalaman(peranHalaman) === null) {
+                return null;
+            }
+
+            // skrip dimuat satu per satu sesuai urutan
+            return daftarSkrip.reduce(function (rantai, alamat) {
+                return rantai.then(function () { return muatSkrip(alamat); });
+            }, Promise.resolve()).then(sembunyiPemuat);
+        })
+        .catch(tampilGalatMuat);
+}
 
 
 // 9. Fungsi cari --------------------------------------------------------------
@@ -308,7 +309,7 @@ function cariNamaKeperluan(id) {
 
 // Teks untuk kolom "Jenis Iuran / Keperluan"
 function namaJenisAtauKeperluan(t) {
-    return t.tipe === 'masuk' ? cariNamaJenis(t.idJenis) : cariNamaKeperluan(t.idKeperluan);
+    return t.tipe === 'masuk' ? cariNamaJenis(t.idJenis) : t.keperluan;
 }
 
 function cariTransaksi(id) {
@@ -320,40 +321,21 @@ function cariTransaksi(id) {
     return null;
 }
 
-// Nomor id baru = id terbesar + 1 (dipakai untuk daftar apa saja yang punya field id)
-function nomorBerikut(daftar) {
-    let terbesar = 0;
+// 10. Angka ringkasan (hasil SQL dari server) ------------------------------------
 
-    for (let i = 0; i < daftar.length; i++) {
-        if (daftar[i].id > terbesar) {
-            terbesar = daftar[i].id;
-        }
-    }
-
-    return terbesar + 1;
-}
-
-
-// 10. Fungsi hitung ------------------------------------------------------------
-
-// Menjumlahkan nominal transaksi bertipe tertentu pada rentang tanggal tertentu
-function hitungTotal(tipe, tanggalMulai, tanggalAkhir) {
-    let total = 0;
-
-    for (let i = 0; i < daftarTransaksi.length; i++) {
-        const t = daftarTransaksi[i];
-
-        if (t.tipe === tipe && t.tanggal >= tanggalMulai && t.tanggal <= tanggalAkhir) {
-            total = total + t.nominal;
-        }
-    }
-
-    return total;
-}
-
-// Saldo kas = total pemasukan - total pengeluaran (FR-06)
+// Saldo kas = total pemasukan - total pengeluaran (FR-06), dihitung oleh SQL
 function hitungSaldo() {
-    return hitungTotal('masuk', awalWaktu, akhirWaktu) - hitungTotal('keluar', awalWaktu, akhirWaktu);
+    return ringkasan.saldo;
+}
+
+// Pemasukan dan pengeluaran pada satu bulan (kode bulan '2026-10'), dihitung oleh SQL
+function ringkasanBulan(kodeBulan) {
+    for (let i = 0; i < ringkasan.perBulan.length; i++) {
+        if (ringkasan.perBulan[i].bulan === kodeBulan) {
+            return ringkasan.perBulan[i];
+        }
+    }
+    return { bulan: kodeBulan, masuk: 0, keluar: 0 };
 }
 
 // Jenis iuran yang dipakai untuk status Lunas/Belum Bayar bulanan = jenis pertama berperiode "Per Bulan"
@@ -366,38 +348,19 @@ function jenisWajib() {
     return null;
 }
 
-// Mengecek apakah seorang anggota sudah membayar jenis iuran tertentu untuk bulan tertentu
-function sudahBayar(nim, bulan, tahun, idJenis) {
-    const kode = tahun + '-' + duaDigit(bulan);
-
-    for (let i = 0; i < daftarTransaksi.length; i++) {
-        const t = daftarTransaksi[i];
-
-        if (t.tipe === 'masuk' && t.nim === nim && t.idJenis === idJenis && t.bulanIuran === kode) {
-            return true;
-        }
-    }
-
-    return false;
+// Anggota yang belum membayar iuran wajib bulan berjalan (angka "Tunggakan"), dari SQL
+function jumlahTunggakan() {
+    return ringkasan.tunggakan === null ? 0 : ringkasan.tunggakan.jumlah;
 }
 
-// Menghitung anggota yang belum membayar iuran wajib bulan itu (angka "Tunggakan")
-function hitungTunggakan(bulan, tahun) {
-    const jenis = jenisWajib();
+// Apakah anggota ini belum membayar iuran wajib bulan berjalan? (dari SQL)
+function belumBayarBulanIni(nim) {
+    return ringkasan.tunggakan !== null && ringkasan.tunggakan.belumBayar.indexOf(nim) !== -1;
+}
 
-    if (jenis === null) {
-        return 0;
-    }
-
-    let belum = 0;
-
-    for (let i = 0; i < daftarAnggota.length; i++) {
-        if (!sudahBayar(daftarAnggota[i].nim, bulan, tahun, jenis.id)) {
-            belum = belum + 1;
-        }
-    }
-
-    return belum;
+// Apakah pengguna yang sedang masuk sudah membayar iuran wajib untuk bulan ini? (kode bulan '2026-10')
+function sudahBayarSaya(kodeBulan) {
+    return ringkasan.bulanDibayarSaya.indexOf(kodeBulan) !== -1;
 }
 
 // Berapa transaksi yang memakai data master tertentu (untuk aturan: master yang dipakai tidak boleh dihapus)
@@ -405,16 +368,6 @@ function hitungPemakaianJenis(idJenis) {
     let jumlah = 0;
     for (let i = 0; i < daftarTransaksi.length; i++) {
         if (daftarTransaksi[i].tipe === 'masuk' && daftarTransaksi[i].idJenis === idJenis) {
-            jumlah = jumlah + 1;
-        }
-    }
-    return jumlah;
-}
-
-function hitungPemakaianKeperluan(idKeperluan) {
-    let jumlah = 0;
-    for (let i = 0; i < daftarTransaksi.length; i++) {
-        if (daftarTransaksi[i].tipe === 'keluar' && daftarTransaksi[i].idKeperluan === idKeperluan) {
             jumlah = jumlah + 1;
         }
     }

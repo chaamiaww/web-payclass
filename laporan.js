@@ -1,8 +1,9 @@
 // ===== laporan.js =====
 // Halaman Laporan (FR-07): kartu ringkasan, rekap per bulan, rekap per semester,
 // buku kas, dan status iuran anggota.
-// Semua angka DIHITUNG dari data transaksi, bukan diketik manual.
-// Membutuhkan data-kas.js (dimuat lebih dulu di laporan.html)
+// Semua angka DIHITUNG OLEH SQL di server (api/laporan.php -> config/laporan.php) dari tabel
+// pembayaran dan pengeluaran. Halaman ini hanya meminta angkanya dan menampilkannya.
+// Membutuhkan api.js dan data-kas.js (dimuat lebih dulu di laporan.html)
 
 
 // 1. Ambil elemen yang dibutuhkan
@@ -30,108 +31,16 @@ const isiStatus    = ambil('isi-status');
 const ringkasStatus = ambil('ringkas-status');
 
 
-// 2. Fungsi bantu hitung ---------------------------------------------------
+// 2. Fungsi bantu tampilan -------------------------------------------------
 
 // Semester yang sedang dipilih di filter utama
 function semesterTerpilih() {
     return daftarSemester[Number(fSemester.value)];
 }
 
-// Transaksi yang ikut dihitung, mengikuti filter anggota.
-// Kalau satu anggota dipilih, hanya pemasukan anggota itu yang ikut (pengeluaran tidak punya anggota).
-function transaksiTerfilter() {
-    const nim = fAnggota.value;
-    const hasil = [];
-
-    for (let i = 0; i < daftarTransaksi.length; i++) {
-        const t = daftarTransaksi[i];
-
-        if (nim === '' || (t.tipe === 'masuk' && t.nim === nim)) {
-            hasil.push(t);
-        }
-    }
-
-    return hasil;
-}
-
-// Menjumlahkan nominal dari daftar transaksi bertipe 'masuk' atau 'keluar'
-function jumlahTipe(daftar, tipe) {
-    let total = 0;
-
-    for (let i = 0; i < daftar.length; i++) {
-        if (daftar[i].tipe === tipe) {
-            total = total + daftar[i].nominal;
-        }
-    }
-
-    return total;
-}
-
-// Transaksi dengan tanggal di antara mulai dan akhir (keduanya ikut)
-function dalamRentang(daftar, mulai, akhir) {
-    const hasil = [];
-
-    for (let i = 0; i < daftar.length; i++) {
-        if (daftar[i].tanggal >= mulai && daftar[i].tanggal <= akhir) {
-            hasil.push(daftar[i]);
-        }
-    }
-
-    return hasil;
-}
-
-// Transaksi sebelum tanggal tertentu (dipakai untuk saldo awal semester)
-function sebelumTanggal(daftar, tanggal) {
-    const hasil = [];
-
-    for (let i = 0; i < daftar.length; i++) {
-        if (daftar[i].tanggal < tanggal) {
-            hasil.push(daftar[i]);
-        }
-    }
-
-    return hasil;
-}
-
-// Saldo awal = sisa kas dari semester-semester sebelumnya
-function hitungSaldoAwal(daftar, semester) {
-    const lalu = sebelumTanggal(daftar, semester.mulai);
-    return jumlahTipe(lalu, 'masuk') - jumlahTipe(lalu, 'keluar');
-}
-
 // Daftar kode bulan dalam satu semester, contoh: ['2026-08', '2026-09', ..., '2027-01']
 function bulanDalamSemester(semester) {
-    const hasil = [];
-
-    let tahun = Number(semester.mulai.slice(0, 4));
-    let bulan = Number(semester.mulai.slice(5, 7));
-    const tahunAkhir = Number(semester.akhir.slice(0, 4));
-    const bulanAkhir = Number(semester.akhir.slice(5, 7));
-
-    while (tahun < tahunAkhir || (tahun === tahunAkhir && bulan <= bulanAkhir)) {
-        hasil.push(tahun + '-' + duaDigit(bulan));
-        bulan = bulan + 1;
-
-        if (bulan > 12) {
-            bulan = 1;
-            tahun = tahun + 1;
-        }
-    }
-
-    return hasil;
-}
-
-// Jumlah transaksi bertipe tertentu pada satu bulan (kode bulan seperti '2026-10')
-function jumlahBulan(daftar, tipe, kodeBulan) {
-    let total = 0;
-
-    for (let i = 0; i < daftar.length; i++) {
-        if (daftar[i].tipe === tipe && daftar[i].tanggal.slice(0, 7) === kodeBulan) {
-            total = total + daftar[i].nominal;
-        }
-    }
-
-    return total;
+    return kodeBulanSemester(semester);
 }
 
 // Menulis angka selisih/saldo: kalau minus tampil merah
@@ -145,6 +54,16 @@ function tulisSelisih(angka) {
 // Satu baris pesan kosong untuk tabel
 function barisKosong(jumlahKolom) {
     return '<tr><td colspan="' + jumlahKolom + '">Data tidak ditemukan</td></tr>';
+}
+
+// Pemasukan dan pengeluaran satu bulan dari hasil SQL (bulan tanpa transaksi = 0)
+function cariBulanLaporan(kodeBulan) {
+    for (let i = 0; i < dataLaporan.perBulan.length; i++) {
+        if (dataLaporan.perBulan[i].bulan === kodeBulan) {
+            return dataLaporan.perBulan[i];
+        }
+    }
+    return { bulan: kodeBulan, masuk: 0, keluar: 0 };
 }
 
 
@@ -223,33 +142,88 @@ function isiPilihanBulan() {
 }
 
 
-// 4. Tiga kartu ringkasan
-function tampilkanKartu() {
-    const daftar = transaksiTerfilter();
+// 4. Mengambil angka dari server (query SQL) ----------------------------------
+
+let dataLaporan = null;     // kartu, perBulan, rekapSemester, bukuKas
+let dataStatus  = null;     // status Lunas / Belum Bayar (null kalau belum ada jenis iuran)
+let nomorMuat   = 0;        // supaya hasil permintaan lama tidak menimpa hasil yang lebih baru
+
+function muatLaporan() {
     const semester = semesterTerpilih();
+    const parameter = new URLSearchParams({ mulai: semester.mulai, akhir: semester.akhir });
 
-    const masuk  = jumlahTipe(dalamRentang(daftar, semester.mulai, semester.akhir), 'masuk');
-    const keluar = jumlahTipe(dalamRentang(daftar, semester.mulai, semester.akhir), 'keluar');
-    const saldoAwal  = hitungSaldoAwal(daftar, semester);
-    const saldoAkhir = saldoAwal + masuk - keluar;
+    if (fAnggota.value !== '') {
+        parameter.set('nim', fAnggota.value);
+    }
+    daftarSemester.forEach(function (s) {
+        parameter.append('rentang[]', s.mulai + '_' + s.akhir);
+    });
 
-    lapMasuk.textContent  = formatRupiah(masuk);
-    lapKeluar.textContent = formatRupiah(keluar);
-    lapSaldo.textContent  = saldoAkhir < 0 ? '- ' + formatRupiah(-saldoAkhir) : formatRupiah(saldoAkhir);
+    return panggilApi('GET', 'laporan.php?' + parameter.toString());
+}
 
-    ketMasuk.textContent  = 'Semester ' + semester.nama;
-    ketKeluar.textContent = 'Semester ' + semester.nama;
-    ketSaldo.textContent  = 'Termasuk saldo awal ' + (saldoAwal < 0 ? '- ' + formatRupiah(-saldoAwal) : formatRupiah(saldoAwal));
+function muatStatus() {
+    const jenis = cariJenis(Number(fJenisStatus.value));
+
+    if (jenis === null) {
+        return Promise.resolve(null);
+    }
+
+    // iuran per semester tidak dihitung per bulan, jadi pilihan bulan dimatikan
+    fBulanStatus.disabled = (jenis.periode !== 'Per Bulan');
+
+    const semester = semesterTerpilih();
+    const parameter = new URLSearchParams({
+        aksi: 'status', idJenis: jenis.id, bulan: fBulanStatus.value,
+        mulai: semester.mulai, akhir: semester.akhir
+    });
+
+    if (fAnggota.value !== '') {
+        parameter.set('nim', fAnggota.value);
+    }
+
+    return panggilApi('GET', 'laporan.php?' + parameter.toString());
+}
+
+// Kalau server gagal, semua tabel menampilkan pesannya
+function tampilkanGalat(err) {
+    const pesan = function (kolom) {
+        return '<tr><td colspan="' + kolom + '">Data gagal dimuat: ' + esc(err.message) + '</td></tr>';
+    };
+
+    isiRekapBulan.innerHTML = pesan(4);
+    isiRekapSemester.innerHTML = pesan(4);
+    isiBukuKas.innerHTML = pesan(5);
+    isiStatus.innerHTML = pesan(3);
+    ringkasStatus.textContent = '';
+    lapMasuk.textContent = '-';
+    lapKeluar.textContent = '-';
+    lapSaldo.textContent = '-';
 }
 
 
-// 5. Rekap per bulan
+// 5. Tiga kartu ringkasan
+function tampilkanKartu() {
+    const kartu = dataLaporan.kartu;
+    const semester = semesterTerpilih();
+
+    lapMasuk.textContent  = formatRupiah(kartu.masuk);
+    lapKeluar.textContent = formatRupiah(kartu.keluar);
+    lapSaldo.textContent  = kartu.saldoAkhir < 0 ? '- ' + formatRupiah(-kartu.saldoAkhir) : formatRupiah(kartu.saldoAkhir);
+
+    ketMasuk.textContent  = 'Semester ' + semester.nama;
+    ketKeluar.textContent = 'Semester ' + semester.nama;
+    ketSaldo.textContent  = 'Termasuk saldo awal ' + (kartu.saldoAwal < 0 ? '- ' + formatRupiah(-kartu.saldoAwal) : formatRupiah(kartu.saldoAwal));
+}
+
+
+// 6. Rekap per bulan (hasil GROUP BY di SQL)
 function tampilkanRekapBulan() {
-    const daftar = transaksiTerfilter();
     let kode = bulanDalamSemester(semesterTerpilih());
+    const semuaBulan = (fBulanRekap.value === '');
 
     // filter bulan: hanya satu bulan yang ditampilkan
-    if (fBulanRekap.value !== '') {
+    if (!semuaBulan) {
         kode = [fBulanRekap.value];
     }
 
@@ -258,18 +232,23 @@ function tampilkanRekapBulan() {
     let totalKeluar = 0;
 
     for (let i = 0; i < kode.length; i++) {
-        const masuk  = jumlahBulan(daftar, 'masuk', kode[i]);
-        const keluar = jumlahBulan(daftar, 'keluar', kode[i]);
-
-        totalMasuk  = totalMasuk + masuk;
-        totalKeluar = totalKeluar + keluar;
+        const bulan = cariBulanLaporan(kode[i]);
 
         isi += '<tr>' +
             '<td>' + namaBulanIuran(kode[i]) + '</td>' +
-            '<td class="kanan teks-hijau">' + formatRupiah(masuk) + '</td>' +
-            '<td class="kanan">' + formatRupiah(keluar) + '</td>' +
-            '<td class="kanan">' + tulisSelisih(masuk - keluar) + '</td>' +
+            '<td class="kanan teks-hijau">' + formatRupiah(bulan.masuk) + '</td>' +
+            '<td class="kanan">' + formatRupiah(bulan.keluar) + '</td>' +
+            '<td class="kanan">' + tulisSelisih(bulan.masuk - bulan.keluar) + '</td>' +
             '</tr>';
+
+        totalMasuk = bulan.masuk;
+        totalKeluar = bulan.keluar;
+    }
+
+    // total semua bulan = total semester dari SQL; satu bulan = nilai bulan itu
+    if (semuaBulan) {
+        totalMasuk = dataLaporan.kartu.masuk;
+        totalKeluar = dataLaporan.kartu.keluar;
     }
 
     if (isi === '') {
@@ -287,9 +266,8 @@ function tampilkanRekapBulan() {
 }
 
 
-// 6. Rekap per semester
+// 7. Rekap per semester (satu baris per semester, dihitung SQL)
 function tampilkanRekapSemester() {
-    const daftar = transaksiTerfilter();
     let isi = '';
 
     for (let i = 0; i < daftarSemester.length; i++) {
@@ -299,18 +277,14 @@ function tampilkanRekapSemester() {
         }
 
         const s = daftarSemester[i];
-        const masuk  = jumlahTipe(dalamRentang(daftar, s.mulai, s.akhir), 'masuk');
-        const keluar = jumlahTipe(dalamRentang(daftar, s.mulai, s.akhir), 'keluar');
+        const r = dataLaporan.rekapSemester[i];
 
         // saldo akhir = semua pemasukan dikurangi semua pengeluaran sampai akhir semester itu
-        const sampaiAkhir = dalamRentang(daftar, awalWaktu, s.akhir);
-        const saldo = jumlahTipe(sampaiAkhir, 'masuk') - jumlahTipe(sampaiAkhir, 'keluar');
-
         isi += '<tr>' +
             '<td>Semester ' + esc(s.nama) + '</td>' +
-            '<td class="kanan teks-hijau">' + formatRupiah(masuk) + '</td>' +
-            '<td class="kanan">' + formatRupiah(keluar) + '</td>' +
-            '<td class="kanan">' + tulisSelisih(saldo) + '</td>' +
+            '<td class="kanan teks-hijau">' + formatRupiah(r.masuk) + '</td>' +
+            '<td class="kanan">' + formatRupiah(r.keluar) + '</td>' +
+            '<td class="kanan">' + tulisSelisih(r.saldo) + '</td>' +
             '</tr>';
     }
 
@@ -318,7 +292,7 @@ function tampilkanRekapSemester() {
 }
 
 
-// 7. Buku kas: daftar transaksi berurutan dengan saldo berjalan
+// 8. Buku kas: daftar transaksi berurutan dengan saldo berjalan (window function di SQL)
 function keteranganBuku(t) {
     if (t.tipe === 'masuk') {
         let teks = esc(cariNamaAnggota(t.nim)) + ', ' + esc(cariNamaJenis(t.idJenis)) + ' (' + namaBulanIuran(t.bulanIuran) + ')';
@@ -329,7 +303,7 @@ function keteranganBuku(t) {
         return teks;
     }
 
-    let teks = esc(cariNamaKeperluan(t.idKeperluan));
+    let teks = esc(t.keperluan);
 
     if (t.keterangan) {
         teks += ' - ' + esc(t.keterangan);
@@ -338,22 +312,8 @@ function keteranganBuku(t) {
 }
 
 function tampilkanBukuKas() {
-    const daftar = transaksiTerfilter();
-    const semester = semesterTerpilih();
-
-    // transaksi semester ini, diurutkan dari tanggal paling lama (tanggal sama: id terkecil dulu)
-    const urut = dalamRentang(daftar, semester.mulai, semester.akhir);
-
-    urut.sort(function (a, b) {
-        if (a.tanggal < b.tanggal) { return -1; }
-        if (a.tanggal > b.tanggal) { return 1; }
-        return a.id - b.id;
-    });
-
-    const saldoAwal = hitungSaldoAwal(daftar, semester);
-    let saldo = saldoAwal;
-    let totalMasuk = 0;
-    let totalKeluar = 0;
+    const kartu = dataLaporan.kartu;
+    const baris = dataLaporan.bukuKas;
 
     // baris pertama: saldo awal semester
     let isi = '<tr class="baris-awal">' +
@@ -361,109 +321,56 @@ function tampilkanBukuKas() {
         '<td>Saldo awal semester</td>' +
         '<td class="kanan">-</td>' +
         '<td class="kanan">-</td>' +
-        '<td class="kanan">' + tulisSelisih(saldoAwal) + '</td>' +
+        '<td class="kanan">' + tulisSelisih(kartu.saldoAwal) + '</td>' +
         '</tr>';
 
-    for (let i = 0; i < urut.length; i++) {
-        const t = urut[i];
-        let masuk = '-';
-        let keluar = '-';
-
-        if (t.tipe === 'masuk') {
-            saldo = saldo + t.nominal;
-            totalMasuk = totalMasuk + t.nominal;
-            masuk = formatRupiah(t.nominal);
-        } else {
-            saldo = saldo - t.nominal;
-            totalKeluar = totalKeluar + t.nominal;
-            keluar = formatRupiah(t.nominal);
-        }
+    for (let i = 0; i < baris.length; i++) {
+        const b = baris[i];
+        // detail transaksi (nama, jenis, keterangan) diambil dari daftar yang sudah dimuat
+        const t = cariTransaksi(b.tipe === 'masuk' ? b.id : GESER_ID_KELUAR + b.id);
 
         isi += '<tr>' +
-            '<td>' + formatTanggal(t.tanggal) + '</td>' +
-            '<td>' + keteranganBuku(t) + '</td>' +
-            '<td class="kanan">' + masuk + '</td>' +
-            '<td class="kanan">' + keluar + '</td>' +
-            '<td class="kanan">' + tulisSelisih(saldo) + '</td>' +
+            '<td>' + formatTanggal(b.tanggal) + '</td>' +
+            '<td>' + (t === null ? '-' : keteranganBuku(t)) + '</td>' +
+            '<td class="kanan">' + (b.tipe === 'masuk' ? formatRupiah(b.nominal) : '-') + '</td>' +
+            '<td class="kanan">' + (b.tipe === 'keluar' ? formatRupiah(b.nominal) : '-') + '</td>' +
+            '<td class="kanan">' + tulisSelisih(b.saldo) + '</td>' +
             '</tr>';
     }
 
-    if (urut.length === 0) {
+    if (baris.length === 0) {
         isi += barisKosong(5);
     }
 
     // baris terakhir: total
     isi += '<tr class="baris-total">' +
         '<td colspan="2">Total</td>' +
-        '<td class="kanan">' + formatRupiah(totalMasuk) + '</td>' +
-        '<td class="kanan">' + formatRupiah(totalKeluar) + '</td>' +
-        '<td class="kanan">' + tulisSelisih(saldo) + '</td>' +
+        '<td class="kanan">' + formatRupiah(kartu.masuk) + '</td>' +
+        '<td class="kanan">' + formatRupiah(kartu.keluar) + '</td>' +
+        '<td class="kanan">' + tulisSelisih(kartu.saldoAkhir) + '</td>' +
         '</tr>';
 
     isiBukuKas.innerHTML = isi;
 }
 
 
-// 8. Status iuran anggota (Lunas / Belum Bayar)
-
-// Untuk iuran "Per Semester": lunas kalau ada pembayaran di bulan mana pun dalam semester itu
-function sudahBayarSemester(nim, idJenis, semester) {
-    const awal  = semester.mulai.slice(0, 7);
-    const akhir = semester.akhir.slice(0, 7);
-
-    for (let i = 0; i < daftarTransaksi.length; i++) {
-        const t = daftarTransaksi[i];
-
-        if (t.tipe === 'masuk' && t.nim === nim && t.idJenis === idJenis &&
-            t.bulanIuran >= awal && t.bulanIuran <= akhir) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
+// 9. Status iuran anggota (Lunas / Belum Bayar), hasil EXISTS di SQL
 function tampilkanStatus() {
-    const jenis = cariJenis(Number(fJenisStatus.value));
-    const semester = semesterTerpilih();
-
-    if (jenis === null) {
+    if (dataStatus === null) {
         ringkasStatus.textContent = 'Belum ada jenis iuran.';
         isiStatus.innerHTML = barisKosong(3);
         return;
     }
 
-    // iuran per semester tidak dihitung per bulan, jadi pilihan bulan dimatikan
+    const jenis = dataStatus.jenis;
+    const semester = semesterTerpilih();
     const perBulan = (jenis.periode === 'Per Bulan');
-    fBulanStatus.disabled = !perBulan;
-
-    const kodeBulan = fBulanStatus.value;
-    const nimTerpilih = fAnggota.value;
 
     let isi = '';
-    let jumlahAnggota = 0;
-    let jumlahLunas = 0;
 
-    for (let i = 0; i < daftarAnggota.length; i++) {
-        const a = daftarAnggota[i];
-
-        // filter anggota di bagian atas halaman
-        if (nimTerpilih !== '' && a.nim !== nimTerpilih) {
-            continue;
-        }
-
-        let lunas;
-
-        if (perBulan) {
-            lunas = sudahBayar(a.nim, Number(kodeBulan.slice(5, 7)), Number(kodeBulan.slice(0, 4)), jenis.id);
-        } else {
-            lunas = sudahBayarSemester(a.nim, jenis.id, semester);
-        }
-
-        jumlahAnggota = jumlahAnggota + 1;
-        if (lunas) {
-            jumlahLunas = jumlahLunas + 1;
-        }
+    for (let i = 0; i < dataStatus.anggota.length; i++) {
+        const lunas = dataStatus.anggota[i].lunas;
+        const a = cariAnggota(dataStatus.anggota[i].nim);
 
         // filter status bayar
         if (fStatus.value === 'lunas' && !lunas) { continue; }
@@ -480,19 +387,17 @@ function tampilkanStatus() {
             '</tr>';
     }
 
-    const periodeTeks = perBulan ? namaBulanIuran(kodeBulan) : 'Semester ' + semester.nama;
+    const periodeTeks = perBulan ? namaBulanIuran(fBulanStatus.value) : 'Semester ' + semester.nama;
     ringkasStatus.textContent = jenis.nama + ', ' + periodeTeks + ': ' +
-                                jumlahLunas + ' dari ' + jumlahAnggota + ' anggota lunas';
+                                dataStatus.jumlahLunas + ' dari ' + dataStatus.jumlahAnggota + ' anggota lunas';
 
     isiStatus.innerHTML = isi === '' ? barisKosong(3) : isi;
 }
 
 
-// 9. Menampilkan semuanya
-function tampilkanSemua() {
-    // catatan kecil muncul kalau filter anggota dipakai
-    catatanAnggota.hidden = (fAnggota.value === '');
+// 10. Memuat dan menampilkan ------------------------------------------------
 
+function tampilkanSemua() {
     tampilkanKartu();
     tampilkanRekapBulan();
     tampilkanRekapSemester();
@@ -500,20 +405,60 @@ function tampilkanSemua() {
     tampilkanStatus();
 }
 
+// Minta semua angka ke server, lalu gambar semua tabel
+async function muatDanTampilkanSemua() {
+    const nomor = ++nomorMuat;
 
-// 10. Pasang pendengar
+    // catatan kecil muncul kalau filter anggota dipakai
+    catatanAnggota.hidden = (fAnggota.value === '');
+
+    try {
+        const hasil = await Promise.all([muatLaporan(), muatStatus()]);
+
+        if (nomor !== nomorMuat) { return; }     // sudah ada permintaan yang lebih baru
+        dataLaporan = hasil[0];
+        dataStatus = hasil[1];
+    } catch (err) {
+        if (nomor === nomorMuat) { tampilkanGalat(err); }
+        return;
+    }
+
+    tampilkanSemua();
+}
+
+// Hanya tabel status yang diminta ulang (ganti jenis iuran atau bulan)
+async function muatDanTampilkanStatus() {
+    const nomor = ++nomorMuat;
+
+    try {
+        const hasil = await muatStatus();
+
+        if (nomor !== nomorMuat) { return; }
+        dataStatus = hasil;
+    } catch (err) {
+        if (nomor === nomorMuat) { tampilkanGalat(err); }
+        return;
+    }
+
+    tampilkanStatus();
+}
+
+
+// 11. Pasang pendengar
 fSemester.addEventListener('change', function () {
     isiPilihanBulan();      // bulan mengikuti semester
-    tampilkanSemua();
+    muatDanTampilkanSemua();
 });
-fAnggota.addEventListener('change', tampilkanSemua);
+fAnggota.addEventListener('change', muatDanTampilkanSemua);
 
-// Filter di setiap tabel hanya menggambar ulang tabelnya sendiri
+// Filter tampilan di tabel rekap dan status memakai data yang sudah dimuat
 fBulanRekap.addEventListener('change', tampilkanRekapBulan);
 fSemesterRekap.addEventListener('change', tampilkanRekapSemester);
-fJenisStatus.addEventListener('change', tampilkanStatus);
-fBulanStatus.addEventListener('change', tampilkanStatus);
 fStatus.addEventListener('change', tampilkanStatus);
+
+// Ganti jenis iuran atau bulan status: minta status baru ke server
+fJenisStatus.addEventListener('change', muatDanTampilkanStatus);
+fBulanStatus.addEventListener('change', muatDanTampilkanStatus);
 
 // Kolom pencarian di topbar: tekan Enter untuk mencari di halaman Data Transaksi (FR-05)
 ambil('cari').addEventListener('keydown', function (e) {
@@ -523,7 +468,7 @@ ambil('cari').addEventListener('keydown', function (e) {
 });
 
 
-// 11. Jalankan saat halaman dibuka
+// 12. Jalankan saat halaman dibuka
 isiPilihanAwal();
 isiPilihanBulan();
-tampilkanSemua();
+muatDanTampilkanSemua();
