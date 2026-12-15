@@ -501,6 +501,57 @@
     color: var(--text-muted);
 }
 
+/* Pilihan beberapa bulan iuran (Catat Pemasukan) */
+.bulan-pilihan {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.bulan-pilihan label.bulan-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 9px 12px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-color);
+    cursor: pointer;
+}
+
+.bulan-pilihan label.bulan-item input {
+    width: auto;
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+}
+
+.bulan-pilihan label.bulan-item.terpilih {
+    border-color: var(--active-text);
+    background: var(--primary-color-light);
+}
+
+.bulan-pilihan label.bulan-item.sudah {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.bulan-pilihan label.bulan-item small {
+    display: inline;
+    margin: 0 0 0 auto;
+    font-size: 11px;
+}
+
+.form-group.error .bulan-pilihan {
+    outline: 1px solid var(--danger);
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+
 .pesan-error {
     min-height: 16px;
     font-size: 12px;

@@ -1,6 +1,9 @@
 <?php
 // ===== api/pembayaran.php =====  (FR-03: pembayaran iuran per anggota, hanya Bendahara)
 //   POST   body: { tanggal, nim, idJenis, bulanIuran, keterangan, nominal }        -> catat
+//          bulanIuran boleh berupa DAFTAR bulan (contoh ["2026-12","2027-01"]) untuk iuran
+//          "Per Bulan" yang dibayar sekaligus lebih dari satu bulan. Tiap bulan disimpan sebagai
+//          satu baris pembayaran dengan nominal per bulan (nominal = nominal PER BULAN).
 //   PUT    body: { id, tanggal, nim, idJenis, bulanIuran, keterangan, nominal }    -> ubah
 //   DELETE ?id=12                                                                  -> hapus
 //
@@ -16,14 +19,27 @@ wajibBendahara();
 $pdo = ambilKoneksi();
 
 // Memeriksa isian. Mengembalikan data bersih beserta id_anggota dan data jenis iuran.
-function periksaPembayaran($pdo, $data)
+function periksaPembayaran($pdo, $data, $bolehBanyakBulan = false)
 {
     $galat = [];
 
     $tanggal    = bersihkanTeks($data['tanggal'] ?? '');
     $nim        = bersihkanTeks($data['nim'] ?? '');
     $idJenis    = bacaId($data['idJenis'] ?? null);
-    $bulan      = bersihkanTeks($data['bulanIuran'] ?? '');
+    $bulanMentah = $data['bulanIuran'] ?? '';
+    $daftarBulan = [];
+    $bulan = '';
+    if (is_array($bulanMentah)) {
+        foreach ($bulanMentah as $b) {
+            $daftarBulan[] = bersihkanTeks($b);
+        }
+        $daftarBulan = array_values(array_unique($daftarBulan));
+        sort($daftarBulan);
+        $bulan = $daftarBulan[0] ?? '';
+    } else {
+        $bulan = bersihkanTeks($bulanMentah);
+        $daftarBulan = $bulan === '' ? [] : [$bulan];
+    }
     $keterangan = bersihkanTeks($data['keterangan'] ?? '');
     $nominal    = bacaNominal($data['nominal'] ?? null);
 
@@ -61,10 +77,26 @@ function periksaPembayaran($pdo, $data)
         $galat['nominal'] = 'Nominal harus lebih dari 0';
     }
 
-    if ($bulan === '') {
-        $galat['bulanIuran'] = 'Kolom ini wajib diisi';
-    } elseif (!bulanValid($bulan)) {
-        $galat['bulanIuran'] = 'Bulan iuran tidak valid';
+    if (count($daftarBulan) === 0) {
+        $galat['bulanIuran'] = 'Pilih minimal satu bulan';
+    } else {
+        foreach ($daftarBulan as $b) {
+            if (!bulanValid($b)) {
+                $galat['bulanIuran'] = 'Bulan iuran tidak valid';
+                break;
+            }
+        }
+        if (!isset($galat['bulanIuran'])) {
+            if (is_array($bulanMentah) && !$bolehBanyakBulan) {
+                $galat['bulanIuran'] = 'Bulan iuran tidak valid';
+            } elseif (count($daftarBulan) > 1) {
+                if ($jenis !== false && $jenis['periode'] === 'Per Semester') {
+                    $galat['bulanIuran'] = 'Iuran per semester cukup dibayar sekali';
+                } elseif (count($daftarBulan) > 12) {
+                    $galat['bulanIuran'] = 'Maksimal 12 bulan sekali bayar';
+                }
+            }
+        }
     }
 
     if (panjangTeks($keterangan) > 150) {
@@ -79,6 +111,7 @@ function periksaPembayaran($pdo, $data)
         'periode'    => $jenis['periode'],
         'tanggal'    => $tanggal,
         'bulan'      => $bulan,
+        'daftarBulan' => $daftarBulan,
         'keterangan' => $keterangan === '' ? null : $keterangan,
         'nominal'    => $nominal,
     ];
@@ -140,9 +173,67 @@ function simpanPembayaran($pdo, $d, $idDiubah)
     }
 }
 
+// Menyimpan pembayaran untuk beberapa bulan sekaligus: satu baris per bulan, semuanya dalam
+// satu transaksi database (kalau ada satu bulan yang sudah dibayar, tidak ada yang tersimpan).
+function simpanPembayaranBanyak($pdo, $d)
+{
+    $pdo->beginTransaction();
+
+    try {
+        $stmt = $pdo->prepare('SELECT id_anggota FROM anggota WHERE id_anggota = ? FOR UPDATE');
+        $stmt->execute([$d['id_anggota']]);
+
+        $cek = $pdo->prepare(
+            'SELECT COUNT(*) FROM pembayaran
+              WHERE id_anggota = ? AND id_iuran = ? AND bulan_iuran = ?'
+        );
+        $sudah = [];
+        foreach ($d['daftarBulan'] as $b) {
+            $cek->execute([$d['id_anggota'], $d['id_iuran'], $b]);
+            if ((int) $cek->fetchColumn() > 0) {
+                $sudah[] = $b;
+            }
+        }
+
+        if (count($sudah) > 0) {
+            $pdo->rollBack();
+            $pesan = 'Bulan ini sudah dibayar: ' . implode(', ', $sudah);
+            gagal(409, $pesan . '.', ['bulanIuran' => $pesan]);
+        }
+
+        $ins = $pdo->prepare(
+            'INSERT INTO pembayaran (id_anggota, id_iuran, tanggal, nominal, keterangan, bulan_iuran)
+             VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        $daftarId = [];
+        foreach ($d['daftarBulan'] as $b) {
+            $ins->execute([$d['id_anggota'], $d['id_iuran'], $d['tanggal'], $d['nominal'], $d['keterangan'], $b]);
+            $daftarId[] = (int) $pdo->lastInsertId();
+        }
+
+        $pdo->commit();
+        return $daftarId;
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
 
 if ($metode === 'POST') {
-    $d = periksaPembayaran($pdo, bacaJson());
+    $d = periksaPembayaran($pdo, bacaJson(), true);
+
+    if (count($d['daftarBulan']) > 1) {
+        $daftarId = simpanPembayaranBanyak($pdo, $d);
+        $hasil = [];
+        foreach ($daftarId as $idBaru) {
+            $hasil[] = ambilPembayaran($idBaru);
+        }
+        sukses($hasil, count($daftarId) . ' bulan iuran berhasil disimpan', 201);
+    }
+
     $id = simpanPembayaran($pdo, $d, 0);
     sukses(ambilPembayaran($id), 'Data berhasil disimpan', 201);
 }

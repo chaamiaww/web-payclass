@@ -24,9 +24,11 @@ const namaBulan = [
 ];
 
 // 2. Pengaturan umum
-// Data contoh dibuat untuk tahun 2026. Kalau sudah memakai data asli, ganti dengan new Date().
-const bulanSekarang = 10;
-const tahunSekarang = 2026;
+// Bulan dan tahun berjalan diambil otomatis dari tanggal perangkat, jadi kartu Tunggakan,
+// status iuran, dan bulan bawaan di form selalu mengikuti bulan yang sedang berjalan.
+const hariIniDate   = new Date();
+const bulanSekarang = hariIniDate.getMonth() + 1;      // 1 - 12
+const tahunSekarang = hariIniDate.getFullYear();
 const tahunData = tahunSekarang;
 
 // 3. Daftar semester (Ganjil: Agustus - Januari, Genap: Februari - Juli)
