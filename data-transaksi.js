@@ -131,7 +131,7 @@ function buatBaris(t) {
         '<td>' + label + '</td>' +
         '<td>' + esc(cariNamaAnggota(t.nim)) + '</td>' +
         '<td>' + esc(namaJenisAtauKeperluan(t)) + '</td>' +
-        '<td>' + (t.tipe === 'masuk' ? namaBulanIuran(t.bulanIuran) : '-') + '</td>' +
+        '<td>' + (t.tipe === 'masuk' ? labelPeriodeIuran(t) : '-') + '</td>' +
         '<td>' + (t.keterangan ? esc(t.keterangan) : '-') + '</td>' +
         '<td>' + nominal + '</td>' +
         '<td class="aksi">' +

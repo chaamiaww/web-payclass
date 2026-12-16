@@ -2,12 +2,12 @@
 // ===== api/laporan.php =====  (FR-06 dan FR-07: laporan dari database)
 // GET, boleh dibuka Bendahara dan Anggota. Semua angka dihitung dengan SQL (lihat config/laporan.php).
 //
-//   ?mulai=2026-08-01&akhir=2027-01-31[&nim=3312601044][&rentang[]=2025-02-01_2025-07-31&rentang[]=...]
+//   ?mulai=2026-09-01&akhir=2027-02-28[&nim=3312601044][&rentang[]=2026-03-01_2026-08-31&rentang[]=...]
 //       -> kartu (saldo awal, pemasukan, pengeluaran, saldo akhir), rekap per bulan,
 //          rekap per semester (satu baris per rentang), dan buku kas dengan saldo berjalan
-//   ?aksi=status&idJenis=1&bulan=2026-10&mulai=2026-08-01&akhir=2027-01-31[&nim=...]
+//   ?aksi=status&idJenis=1&bulan=2026-10&mulai=2026-09-01&akhir=2027-02-28[&nim=...]
 //       -> status Lunas / Belum Bayar tiap anggota untuk satu jenis iuran
-//   ?aksi=total-saya&mulai=2026-08-01&akhir=2027-01-31[&idJenis=1]
+//   ?aksi=total-saya&mulai=2026-09-01&akhir=2027-02-28[&idJenis=1]
 //       -> total dan jumlah pembayaran milik pengguna yang sedang masuk (halaman Riwayat Iuran)
 
 require_once __DIR__ . '/../config/helper.php';

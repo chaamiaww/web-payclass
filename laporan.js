@@ -38,7 +38,7 @@ function semesterTerpilih() {
     return daftarSemester[Number(fSemester.value)];
 }
 
-// Daftar kode bulan dalam satu semester, contoh: ['2026-08', '2026-09', ..., '2027-01']
+// Daftar kode bulan dalam satu semester, contoh: ['2026-09', '2026-10', ..., '2027-02']
 function bulanDalamSemester(semester) {
     return kodeBulanSemester(semester);
 }

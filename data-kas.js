@@ -31,11 +31,28 @@ const bulanSekarang = hariIniDate.getMonth() + 1;      // 1 - 12
 const tahunSekarang = hariIniDate.getFullYear();
 const tahunData = tahunSekarang;
 
-// 3. Daftar semester (Ganjil: Agustus - Januari, Genap: Februari - Juli)
-const daftarSemester = [
-    { nama: 'Genap 2025/2026',  mulai: '2026-02-01', akhir: '2026-07-31' },
-    { nama: 'Ganjil 2026/2027', mulai: '2026-08-01', akhir: '2027-01-31' }
-];
+// 3. Daftar semester dibuat otomatis dari tanggal perangkat (Ganjil: September - Februari, Genap: Maret - Agustus)
+// Mulai dari Genap 2025/2026 sampai semester yang sedang berjalan; semester terakhir = semester berjalan.
+function buatDaftarSemester() {
+    const hasil = [];
+    const hariIni = hariIniDate.getFullYear() + '-' + duaDigit(hariIniDate.getMonth() + 1) + '-' + duaDigit(hariIniDate.getDate());
+    let tahun = 2026, bulan = 3;                    // awal: Genap 2025/2026 (1 Maret 2026)
+
+    while (hasil.length === 0 || (tahun + '-' + duaDigit(bulan) + '-01') <= hariIni) {
+        const mulai = tahun + '-' + duaDigit(bulan) + '-01';
+        if (bulan === 3) {
+            hasil.push({ nama: 'Genap ' + (tahun - 1) + '/' + tahun, mulai: mulai, akhir: tahun + '-08-31' });
+            bulan = 9;
+        } else {
+            const akhirFeb = new Date(tahun + 1, 2, 0).getDate();      // 28 atau 29
+            hasil.push({ nama: 'Ganjil ' + tahun + '/' + (tahun + 1), mulai: mulai, akhir: (tahun + 1) + '-02-' + akhirFeb });
+            tahun = tahun + 1;
+            bulan = 3;
+        }
+    }
+    return hasil;
+}
+const daftarSemester = buatDaftarSemester();
 
 // 4. Batas tanggal untuk menghitung "semua waktu"
 const awalWaktu = '0000-01-01';
@@ -77,6 +94,20 @@ function namaBulanIuran(kode) {
     }
     const bagian = kode.split('-');
     return namaBulan[Number(bagian[1]) - 1] + ' ' + bagian[0];
+}
+
+// Label periode pembayaran: iuran per semester -> "Semester Ganjil 2026/2027", iuran bulanan -> "Oktober 2026"
+function labelPeriodeIuran(t) {
+    const jenis = cariJenis(t.idJenis);
+    if (jenis !== null && jenis.periode === 'Per Semester') {
+        for (let i = 0; i < daftarSemester.length; i++) {
+            const s = daftarSemester[i];
+            if (t.bulanIuran >= s.mulai.slice(0, 7) && t.bulanIuran <= s.akhir.slice(0, 7)) {
+                return 'Semester ' + s.nama;
+            }
+        }
+    }
+    return namaBulanIuran(t.bulanIuran);
 }
 
 // Mengamankan teks sebelum dimasukkan ke innerHTML (mencegah kode berbahaya)
@@ -391,7 +422,7 @@ function ambilSemesterBerjalan() {
     return daftarSemester[daftarSemester.length - 1];
 }
 
-// Daftar kode bulan dalam satu semester, contoh: ['2026-08', '2026-09', ..., '2027-01']
+// Daftar kode bulan dalam satu semester, contoh: ['2026-09', '2026-10', ..., '2027-02']
 function kodeBulanSemester(semester) {
     const hasil = [];
 

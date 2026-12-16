@@ -113,7 +113,7 @@ function tampilkanRiwayat() {
         isi += '<tr>' +
             '<td>' + formatTanggal(t.tanggal) + '</td>' +
             '<td>' + esc(cariNamaJenis(t.idJenis)) + '</td>' +
-            '<td>' + namaBulanIuran(t.bulanIuran) + '</td>' +
+            '<td>' + labelPeriodeIuran(t) + '</td>' +
             '<td><span class="lbl lbl-hijau">Lunas</span></td>' +
             '<td class="teks-hijau">' + formatRupiah(t.nominal) + '</td>' +
             '</tr>';

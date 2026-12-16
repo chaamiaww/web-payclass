@@ -5,7 +5,7 @@
 // Bendahara dan Anggota sama-sama boleh membaca (anggota hanya lihat).
 //
 // Parameter opsional untuk ringkasan dasbor (dihitung dengan SQL, lihat config/laporan.php):
-//   ?bulan=2026-10&mulai=2026-08-01&akhir=2027-01-31   (bulan berjalan dan semester berjalan)
+//   ?bulan=2026-10&mulai=2026-09-01&akhir=2027-02-28   (bulan berjalan dan semester berjalan)
 
 require_once __DIR__ . '/../config/helper.php';
 require_once __DIR__ . '/../config/laporan.php';

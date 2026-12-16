@@ -53,7 +53,7 @@ function tampilkanKartu() {
 
 // 4. Grafik batang pemasukan vs pengeluaran
 
-// Daftar bulan dalam semester berjalan, contoh: Agustus 2026 sampai Januari 2027
+// Daftar bulan dalam semester berjalan, contoh: September 2026 sampai Februari 2027
 function bulanDalamSemester() {
     const hasil = [];
     const awal  = semesterBerjalan.mulai.split('-');

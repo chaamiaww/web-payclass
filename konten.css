@@ -913,3 +913,12 @@
     font-weight: 600;
     background: #F3F6FB;
 }
+
+/* Pilihan rentang bulan (Dari - Sampai) pada form Catat Pemasukan */
+.rentang-bulan { display: block; }
+.rentang-baris { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.rentang-baris span { width: 52px; font-size: 13px; }
+.rentang-baris select { flex: 1; min-width: 0; }
+.pratinjau-bulan { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-bulan { padding: 3px 10px; border-radius: 12px; font-size: 12px; background: rgba(46, 160, 100, 0.15); }
+.chip-bulan.bentrok { background: rgba(220, 53, 69, 0.18); color: #c0392b; }

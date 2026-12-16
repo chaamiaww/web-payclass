@@ -313,20 +313,20 @@ function daftarPeriode()
     return ['Per Bulan', 'Per Semester'];
 }
 
-// Rentang bulan satu semester dari kode bulan, contoh '2026-10' -> ['2026-08', '2027-01'].
-// Semester Ganjil: Agustus - Januari. Semester Genap: Februari - Juli.
+// Rentang bulan satu semester dari kode bulan, contoh '2026-10' -> ['2026-09', '2027-02'].
+// Semester Ganjil: September - Februari. Semester Genap: Maret - Agustus.
 function rentangSemester($kodeBulan)
 {
     $tahun = (int) substr($kodeBulan, 0, 4);
     $bulan = (int) substr($kodeBulan, 5, 2);
 
-    if ($bulan >= 8) {
-        return [sprintf('%04d-08', $tahun), sprintf('%04d-01', $tahun + 1)];
+    if ($bulan >= 9) {
+        return [sprintf('%04d-09', $tahun), sprintf('%04d-02', $tahun + 1)];
     }
-    if ($bulan === 1) {
-        return [sprintf('%04d-08', $tahun - 1), sprintf('%04d-01', $tahun)];
+    if ($bulan <= 2) {
+        return [sprintf('%04d-09', $tahun - 1), sprintf('%04d-02', $tahun)];
     }
-    return [sprintf('%04d-02', $tahun), sprintf('%04d-07', $tahun)];
+    return [sprintf('%04d-03', $tahun), sprintf('%04d-08', $tahun)];
 }
 
 

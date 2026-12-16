@@ -51,7 +51,7 @@
                     <div class="form-group">
                         <label for="pm-bulan">Iuran Bulan</label>
                         <select id="pm-bulan"></select>
-                        <div class="bulan-pilihan" id="pm-bulan-multi" hidden></div>
+                        <div class="rentang-bulan" id="pm-bulan-multi" hidden></div>
                         <div class="pesan-error" id="err-pm-bulan"></div>
                         <small id="pm-bulan-info">Pembayaran otomatis masuk ke rekap bulan dan semester terkait</small>
                     </div>
@@ -272,8 +272,12 @@
         $('pm-jenis').value = terpilih ? String(terpilih) : '';
     }
 
-    // Pilihan bulan iuran: semua bulan pada semester berjalan (contoh: Agustus 2026 - Januari 2027)
+    // Pilihan bulan iuran: semua bulan pada semester berjalan (contoh: September 2026 - Februari 2027)
+    let modePilihan = 'bulan';      // isi dropdown pm-bulan: 'bulan' atau 'semester'
     function isiBulan(terpilih) {
+        modePilihan = 'bulan';
+        const lb = document.querySelector('label[for="pm-bulan"]');
+        if (lb !== null) { lb.textContent = 'Iuran Bulan'; }
         const semester = daftarSemester[daftarSemester.length - 1];
         const kode = [];
 
@@ -324,12 +328,43 @@
         return kodeBulan;
     }
 
+    // Iuran per semester: dropdown berisi semester (disimpan sebagai bulan pertama semester, contoh 2026-09)
+    function isiPilihanPeriode(perSemester) {
+        const mode = perSemester ? 'semester' : 'bulan';
+        if (mode === modePilihan) {
+            return;
+        }
+        const lama = $('pm-bulan').value;
+
+        if (!perSemester) {
+            isiBulan('');
+            return;
+        }
+
+        modePilihan = 'semester';
+        const lb = document.querySelector('label[for="pm-bulan"]');
+        if (lb !== null) { lb.textContent = 'Semester'; }
+
+        let pilih = ambilSemesterBerjalan().mulai.slice(0, 7);
+        let isi = '';
+        for (let i = 0; i < daftarSemester.length; i++) {
+            const s = daftarSemester[i];
+            const awal = s.mulai.slice(0, 7);
+            if (lama >= awal && lama <= s.akhir.slice(0, 7)) {
+                pilih = awal;
+            }
+            isi += '<option value="' + awal + '">Semester ' + esc(s.nama) + '</option>';
+        }
+        $('pm-bulan').innerHTML = isi;
+        $('pm-bulan').value = pilih;
+    }
+
     // Petunjuk di bawah pilihan "Iuran Bulan" menyesuaikan periode jenis iuran yang dipilih
     function perbaruiInfoBulan() {
         const jenis = cariJenis(Number($('pm-jenis').value));
 
         if (jenis !== null && jenis.periode === 'Per Semester') {
-            $('pm-bulan-info').textContent = 'Iuran per semester: cukup dibayar sekali. Pilih bulan mana saja dalam semester ini';
+            $('pm-bulan-info').textContent = 'Iuran per semester: cukup dibayar sekali dalam satu semester. Pilih semesternya';
         } else {
             $('pm-bulan-info').textContent = 'Pembayaran otomatis masuk ke rekap bulan dan semester terkait';
         }
@@ -357,30 +392,99 @@
         return hasil;
     }
 
-    // Kode bulan yang dicentang
+    // Pilihan bulan untuk iuran bulanan: "Dari bulan" sampai "Sampai bulan" (bulan + tahun), lalu pratinjau
+    let pesanRentang = '';
+
+    function ambilKodeBulan(awalan) {
+        return $(awalan + '-thn').value + '-' + $(awalan + '-bln').value;
+    }
+
+    // Daftar kode bulan dari "Dari" sampai "Sampai". Kosong kalau rentang tidak sah (lihat pesanRentang).
     function bulanTercentang() {
+        pesanRentang = '';
+        if ($('pm-dari-bln') === null) {
+            return [];
+        }
+        const dari = ambilKodeBulan('pm-dari');
+        const sampai = ambilKodeBulan('pm-sampai');
+        if (dari > sampai) {
+            pesanRentang = 'Bulan "Dari" tidak boleh setelah bulan "Sampai"';
+            return [];
+        }
         const hasil = [];
-        $('pm-bulan-multi').querySelectorAll('input[type="checkbox"]:checked').forEach(function (c) {
-            hasil.push(c.value);
-        });
+        let tahun = Number(dari.slice(0, 4));
+        let bulan = Number(dari.slice(5, 7));
+        while ((tahun + '-' + duaDigit(bulan)) <= sampai && hasil.length <= 12) {
+            hasil.push(tahun + '-' + duaDigit(bulan));
+            bulan = bulan + 1;
+            if (bulan > 12) { bulan = 1; tahun = tahun + 1; }
+        }
+        if (hasil.length > 12) {
+            pesanRentang = 'Maksimal 12 bulan sekali bayar';
+            return [];
+        }
         return hasil;
     }
 
-    // Total = nominal per bulan x jumlah bulan yang dicentang
+    // Pratinjau + total. Bulan yang sudah dibayar diberi tanda merah dan Simpan dikunci.
     function hitungTotalBulan() {
         const jenis = cariJenis(Number($('pm-jenis').value));
+        const tombol = formMasuk.querySelector('button[type="submit"]');
         if (jenis === null || !modeBanyakBulan()) {
+            tombol.disabled = false;
             return;
         }
-        const jumlah = bulanTercentang().length;
-        $('pm-nominal').value = jumlah === 0 ? '' : tulisAngka(jenis.nominal * jumlah);
+        const daftar = bulanTercentang();
+        const nim = $('pm-anggota').value;
+        const sudah = nim === '' ? [] : bulanSudahDibayarAnggota(nim, jenis.id);
+        const bentrok = daftar.filter(function (k) { return sudah.indexOf(k) !== -1; });
 
-        if (jumlah > 1) {
-            $('pm-bulan-info').textContent = jumlah + ' bulan x ' + formatRupiah(jenis.nominal) + ' = ' +
-                formatRupiah(jenis.nominal * jumlah) + '. Tiap bulan dicatat sebagai satu pembayaran';
-        } else {
-            $('pm-bulan-info').textContent = 'Centang lebih dari satu bulan kalau anggota membayar beberapa bulan sekaligus';
+        let chip = '';
+        for (let i = 0; i < daftar.length; i++) {
+            const salah = bentrok.indexOf(daftar[i]) !== -1;
+            chip += '<span class="chip-bulan' + (salah ? ' bentrok' : '') + '">' + namaBulanIuran(daftar[i]) +
+                (salah ? ' (sudah bayar)' : '') + '</span>';
         }
+        $('pm-pratinjau').innerHTML = chip;
+
+        if (pesanRentang === '' && bentrok.length > 0) {
+            pesanRentang = 'Bulan ini sudah dibayar: ' + bentrok.map(namaBulanIuran).join(', ') + '. Ubah rentang bulan';
+        }
+        $('pm-nominal').value = daftar.length === 0 ? '' : tulisAngka(jenis.nominal * daftar.length);
+        tombol.disabled = pesanRentang !== '';
+
+        if (pesanRentang !== '') {
+            $('pm-bulan-info').textContent = pesanRentang;
+        } else if (daftar.length > 1) {
+            $('pm-bulan-info').textContent = daftar.length + ' bulan x ' + formatRupiah(jenis.nominal) + ' = ' +
+                formatRupiah(jenis.nominal * daftar.length) + '. Tiap bulan dicatat sebagai satu pembayaran';
+        } else {
+            $('pm-bulan-info').textContent = 'Atur "Dari" dan "Sampai" kalau anggota membayar beberapa bulan sekaligus';
+        }
+    }
+
+    // Membuat dropdown bulan dan tahun (sekali saja; pilihan lama dipertahankan saat digambar ulang)
+    function buatPilihanRentang() {
+        if ($('pm-dari-bln') !== null) {
+            return;
+        }
+        let opsiBulan = '';
+        for (let i = 0; i < 12; i++) {
+            opsiBulan += '<option value="' + duaDigit(i + 1) + '">' + namaBulan[i] + '</option>';
+        }
+        let opsiTahun = '';
+        for (let t = tahunSekarang - 1; t <= tahunSekarang + 2; t++) {
+            opsiTahun += '<option value="' + t + '">' + t + '</option>';
+        }
+        $('pm-bulan-multi').innerHTML =
+            '<div class="rentang-baris"><span>Dari</span><select id="pm-dari-bln">' + opsiBulan + '</select><select id="pm-dari-thn">' + opsiTahun + '</select></div>' +
+            '<div class="rentang-baris"><span>Sampai</span><select id="pm-sampai-bln">' + opsiBulan + '</select><select id="pm-sampai-thn">' + opsiTahun + '</select></div>' +
+            '<div class="pratinjau-bulan" id="pm-pratinjau"></div>';
+        const bulanIni = duaDigit(bulanSekarang);
+        ['pm-dari', 'pm-sampai'].forEach(function (p) {
+            $(p + '-bln').value = bulanIni;
+            $(p + '-thn').value = String(tahunSekarang);
+        });
     }
 
     // Menggambar ulang pilihan bulan sesuai anggota dan jenis iuran yang dipilih
@@ -390,37 +494,24 @@
         $('pm-bulan-multi').hidden = !banyak;
 
         if (!banyak) {
+            formMasuk.querySelector('button[type="submit"]').disabled = false;
+            const jn = cariJenis(Number($('pm-jenis').value));
+            isiPilihanPeriode(jn !== null && jn.periode === 'Per Semester');
             perbaruiInfoBulan();
             return;
         }
 
-        const nim = $('pm-anggota').value;
-        const idJenis = Number($('pm-jenis').value);
-        const sudah = nim === '' ? [] : bulanSudahDibayarAnggota(nim, idJenis);
-        const sebelumnya = bulanTercentang();
-        const bulanIni = tahunSekarang + '-' + duaDigit(bulanSekarang);
-        const kode = kodeBulanSemester(ambilSemesterBerjalan());
-
-        let isi = '';
-        for (let i = 0; i < kode.length; i++) {
-            const terbayar = sudah.indexOf(kode[i]) !== -1;
-            // bawaan: bulan berjalan tercentang; pilihan yang sudah dicentang dipertahankan
-            const centang = !terbayar && (sebelumnya.length > 0 ? sebelumnya.indexOf(kode[i]) !== -1 : kode[i] === bulanIni);
-
-            isi += '<label class="bulan-item' + (terbayar ? ' sudah' : '') + (centang ? ' terpilih' : '') + '">' +
-                '<input type="checkbox" value="' + kode[i] + '"' + (centang ? ' checked' : '') + (terbayar ? ' disabled' : '') + '>' +
-                namaBulanIuran(kode[i]) +
-                (terbayar ? '<small>sudah bayar</small>' : '') +
-                '</label>';
-        }
-        $('pm-bulan-multi').innerHTML = isi;
+        buatPilihanRentang();
         hitungTotalBulan();
     }
 
     $('pm-bulan-multi').addEventListener('change', function (e) {
-        const label = e.target.closest('label');
-        if (label !== null) {
-            label.classList.toggle('terpilih', e.target.checked);
+        // "Sampai" otomatis mengikuti "Dari" kalau tertinggal di belakangnya
+        if (e.target.id === 'pm-dari-bln' || e.target.id === 'pm-dari-thn') {
+            if (ambilKodeBulan('pm-sampai') < ambilKodeBulan('pm-dari')) {
+                $('pm-sampai-bln').value = $('pm-dari-bln').value;
+                $('pm-sampai-thn').value = $('pm-dari-thn').value;
+            }
         }
         hitungTotalBulan();
     });
@@ -463,6 +554,13 @@
             $('pm-tanggal').value = hariIni();
         }
 
+        // dropdown rentang bulan kembali ke bulan berjalan (form.reset() mengembalikannya ke pilihan pertama)
+        if ($('pm-dari-bln') !== null) {
+            ['pm-dari', 'pm-sampai'].forEach(function (p) {
+                $(p + '-bln').value = duaDigit(bulanSekarang);
+                $(p + '-thn').value = String(tahunSekarang);
+            });
+        }
         segarkanBulan();
         buka(modalMasuk);
         $('pm-anggota').focus();
@@ -508,8 +606,8 @@
         let nominalPerBulan = data.nominal;
 
         if (banyakBulan) {
-            if (daftarBulan.length === 0) {
-                tampilError('pm-bulan', 'Pilih minimal satu bulan');
+            if (daftarBulan.length === 0 || pesanRentang !== '') {
+                tampilError('pm-bulan', pesanRentang !== '' ? pesanRentang : 'Pilih minimal satu bulan');
                 adaError = true;
             } else if (data.nominal > 0 && data.nominal % daftarBulan.length !== 0) {
                 tampilError('pm-nominal', 'Nominal harus bisa dibagi rata ke ' + daftarBulan.length + ' bulan');
