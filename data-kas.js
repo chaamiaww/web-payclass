@@ -54,6 +54,18 @@ function buatDaftarSemester() {
 }
 const daftarSemester = buatDaftarSemester();
 
+// Semester dari kode bulan: Ganjil = September - Februari, Genap = Maret - Agustus
+// contoh: '2027-01' -> { nama: 'Ganjil 2026/2027', awal: '2026-09', akhir: '2027-02' }
+function infoSemester(kodeBulan) {
+    const tahun = Number(kodeBulan.slice(0, 4));
+    const bulan = Number(kodeBulan.slice(5, 7));
+    if (bulan >= 3 && bulan <= 8) {
+        return { nama: 'Genap ' + (tahun - 1) + '/' + tahun, awal: tahun + '-03', akhir: tahun + '-08' };
+    }
+    const t = bulan >= 9 ? tahun : tahun - 1;
+    return { nama: 'Ganjil ' + t + '/' + (t + 1), awal: t + '-09', akhir: (t + 1) + '-02' };
+}
+
 // 4. Batas tanggal untuk menghitung "semua waktu"
 const awalWaktu = '0000-01-01';
 const akhirWaktu = '9999-12-31';
@@ -99,15 +111,14 @@ function namaBulanIuran(kode) {
 // Label periode pembayaran: iuran per semester -> "Semester Ganjil 2026/2027", iuran bulanan -> "Oktober 2026"
 function labelPeriodeIuran(t) {
     const jenis = cariJenis(t.idJenis);
-    if (jenis !== null && jenis.periode === 'Per Semester') {
-        for (let i = 0; i < daftarSemester.length; i++) {
-            const s = daftarSemester[i];
-            if (t.bulanIuran >= s.mulai.slice(0, 7) && t.bulanIuran <= s.akhir.slice(0, 7)) {
-                return 'Semester ' + s.nama;
-            }
-        }
+    if (!t.bulanIuran) {
+        return '-';
     }
-    return namaBulanIuran(t.bulanIuran);
+    const nama = infoSemester(t.bulanIuran).nama;
+    if (jenis !== null && jenis.periode === 'Per Semester') {
+        return 'Semester ' + nama;
+    }
+    return namaBulanIuran(t.bulanIuran) + ' (' + nama.split(' ')[0] + ')';
 }
 
 // Mengamankan teks sebelum dimasukkan ke innerHTML (mencegah kode berbahaya)
