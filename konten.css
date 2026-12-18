@@ -926,3 +926,5 @@
 .semester-baru { margin-top: 8px; }
 .semester-baru input { width: 100%; box-sizing: border-box; }
 .semester-baru .rentang-baris input { flex: 1; width: auto; }
+
+.rentang-baris input[type="month"] { flex: 1; min-width: 0; }

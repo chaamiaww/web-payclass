@@ -288,7 +288,7 @@
         $('pm-semester-baru').hidden = true;
         const lb = document.querySelector('label[for="pm-bulan"]');
         if (lb !== null) { lb.textContent = 'Iuran Bulan'; }
-        const semester = daftarSemester[daftarSemester.length - 1];
+        const semester = ambilSemesterBerjalan();
         const kode = [];
 
         let tahun = Number(semester.mulai.slice(0, 4));
@@ -547,7 +547,7 @@
         });
     }
 
-    // Membuat dropdown bulan dan tahun (sekali saja; pilihan lama dipertahankan saat digambar ulang)
+    // Membuat dropdown bulan dan tahun untuk "Dari" dan "Sampai" (sekali saja), bawaan bulan berjalan
     function buatPilihanRentang() {
         if ($('pm-dari-bln') !== null) {
             return;
@@ -561,9 +561,16 @@
             '<div class="rentang-baris"><span>Dari</span><select id="pm-dari-bln">' + opsiBulan + '</select><select id="pm-dari-thn">' + opsiTahun + '</select></div>' +
             '<div class="rentang-baris"><span>Sampai</span><select id="pm-sampai-bln">' + opsiBulan + '</select><select id="pm-sampai-thn">' + opsiTahun + '</select></div>' +
             '<div class="pratinjau-bulan" id="pm-pratinjau"></div>';
-        const bulanIni = duaDigit(bulanSekarang);
+        aturRentangAwal();
+    }
+
+    // Keempat dropdown kembali ke bulan berjalan
+    function aturRentangAwal() {
+        if ($('pm-dari-bln') === null) {
+            return;
+        }
         ['pm-dari', 'pm-sampai'].forEach(function (p) {
-            $(p + '-bln').value = bulanIni;
+            $(p + '-bln').value = duaDigit(bulanSekarang);
             $(p + '-thn').value = String(tahunSekarang);
         });
     }
@@ -582,6 +589,10 @@
             return;
         }
 
+        // pindah dari iuran semester: label kembali "Iuran Bulan" dan isian semester baru ditutup
+        if (modePilihan !== 'bulan') {
+            isiBulan('');
+        }
         buatPilihanRentang();
         hitungTotalBulan();
     }
@@ -635,13 +646,8 @@
             $('pm-tanggal').value = hariIni();
         }
 
-        // dropdown rentang bulan kembali ke bulan berjalan (form.reset() mengembalikannya ke pilihan pertama)
-        if ($('pm-dari-bln') !== null) {
-            ['pm-dari', 'pm-sampai'].forEach(function (p) {
-                $(p + '-bln').value = duaDigit(bulanSekarang);
-                $(p + '-thn').value = String(tahunSekarang);
-            });
-        }
+        // kolom rentang bulan kembali ke bulan berjalan (form.reset() mengosongkannya)
+        aturRentangAwal();
         segarkanBulan();
         buka(modalMasuk);
         $('pm-anggota').focus();
