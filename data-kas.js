@@ -31,40 +31,9 @@ const bulanSekarang = hariIniDate.getMonth() + 1;      // 1 - 12
 const tahunSekarang = hariIniDate.getFullYear();
 const tahunData = tahunSekarang;
 
-// 3. Daftar semester dibuat otomatis dari tanggal perangkat (Ganjil: September - Februari, Genap: Maret - Agustus)
-// Mulai dari Genap 2025/2026 sampai semester yang sedang berjalan; semester terakhir = semester berjalan.
-function buatDaftarSemester() {
-    const hasil = [];
-    const hariIni = hariIniDate.getFullYear() + '-' + duaDigit(hariIniDate.getMonth() + 1) + '-' + duaDigit(hariIniDate.getDate());
-    let tahun = 2026, bulan = 3;                    // awal: Genap 2025/2026 (1 Maret 2026)
-
-    while (hasil.length === 0 || (tahun + '-' + duaDigit(bulan) + '-01') <= hariIni) {
-        const mulai = tahun + '-' + duaDigit(bulan) + '-01';
-        if (bulan === 3) {
-            hasil.push({ nama: 'Genap ' + (tahun - 1) + '/' + tahun, mulai: mulai, akhir: tahun + '-08-31' });
-            bulan = 9;
-        } else {
-            const akhirFeb = new Date(tahun + 1, 2, 0).getDate();      // 28 atau 29
-            hasil.push({ nama: 'Ganjil ' + tahun + '/' + (tahun + 1), mulai: mulai, akhir: (tahun + 1) + '-02-' + akhirFeb });
-            tahun = tahun + 1;
-            bulan = 3;
-        }
-    }
-    return hasil;
-}
-const daftarSemester = buatDaftarSemester();
-
-// Semester dari kode bulan: Ganjil = September - Februari, Genap = Maret - Agustus
-// contoh: '2027-01' -> { nama: 'Ganjil 2026/2027', awal: '2026-09', akhir: '2027-02' }
-function infoSemester(kodeBulan) {
-    const tahun = Number(kodeBulan.slice(0, 4));
-    const bulan = Number(kodeBulan.slice(5, 7));
-    if (bulan >= 3 && bulan <= 8) {
-        return { nama: 'Genap ' + (tahun - 1) + '/' + tahun, awal: tahun + '-03', akhir: tahun + '-08' };
-    }
-    const t = bulan >= 9 ? tahun : tahun - 1;
-    return { nama: 'Ganjil ' + t + '/' + (t + 1), awal: t + '-09', akhir: (t + 1) + '-02' };
-}
+// 3. Daftar semester diambil dari tabel `semester` di database (Bendahara menambahkannya lewat form Catat Pemasukan).
+// Array ini diisi ulang oleh terapkanData() setiap data dimuat, jadi tidak ada tanggal semester yang ditulis tetap di kode.
+const daftarSemester = [];
 
 // 4. Batas tanggal untuk menghitung "semua waktu"
 const awalWaktu = '0000-01-01';
@@ -111,14 +80,15 @@ function namaBulanIuran(kode) {
 // Label periode pembayaran: iuran per semester -> "Semester Ganjil 2026/2027", iuran bulanan -> "Oktober 2026"
 function labelPeriodeIuran(t) {
     const jenis = cariJenis(t.idJenis);
-    if (!t.bulanIuran) {
-        return '-';
-    }
-    const nama = infoSemester(t.bulanIuran).nama;
     if (jenis !== null && jenis.periode === 'Per Semester') {
-        return 'Semester ' + nama;
+        for (let i = 0; i < daftarSemester.length; i++) {
+            const s = daftarSemester[i];
+            if (t.bulanIuran >= s.mulai.slice(0, 7) && t.bulanIuran <= s.akhir.slice(0, 7)) {
+                return 'Semester ' + s.nama;
+            }
+        }
     }
-    return namaBulanIuran(t.bulanIuran) + ' (' + nama.split(' ')[0] + ')';
+    return namaBulanIuran(t.bulanIuran);
 }
 
 // Mengamankan teks sebelum dimasukkan ke innerHTML (mencegah kode berbahaya)
@@ -219,6 +189,8 @@ function idKeperluanDari(nama) {
 function terapkanData(data) {
     penggunaSaatIni  = data.pengguna;
     ringkasan        = data.ringkasan;
+    daftarSemester.length = 0;
+    data.semester.forEach(function (s) { daftarSemester.push(s); });
     daftarAnggota    = data.anggota;
     daftarJenisIuran = data.jenisIuran;
     daftarTransaksi  = data.pembayaran.map(bentukTransaksiMasuk).concat(data.pengeluaran.map(bentukTransaksiKeluar));
@@ -226,13 +198,10 @@ function terapkanData(data) {
 }
 
 // Mengambil semua data dari server. Dipanggil saat halaman dibuka dan setelah setiap perubahan data.
-// Bulan berjalan dan semester berjalan dikirim ke server supaya ringkasan dasbor dihitung untuk periode itu.
+// Bulan berjalan dikirim ke server; semester berjalan dicari server dari tabel semester untuk ringkasan dasbor.
 async function muatSemuaData() {
-    const semester = ambilSemesterBerjalan();
     const parameter = new URLSearchParams({
-        bulan: tahunSekarang + '-' + duaDigit(bulanSekarang),
-        mulai: semester.mulai,
-        akhir: semester.akhir
+        bulan: tahunSekarang + '-' + duaDigit(bulanSekarang)
     });
 
     const data = await panggilApi('GET', 'data.php?' + parameter.toString());
@@ -428,9 +397,30 @@ function hitungPemakaianAnggota(nim) {
     return jumlah;
 }
 
-// Semester berjalan = semester terakhir di daftarSemester
+// Semester berjalan = semester yang memuat tanggal hari ini; kalau tidak ada, semester terakhir yang sudah mulai
+function indeksSemesterBerjalan() {
+    const hariIni = tahunSekarang + '-' + duaDigit(bulanSekarang) + '-' + duaDigit(hariIniDate.getDate());
+    let terakhirMulai = -1;
+
+    for (let i = 0; i < daftarSemester.length; i++) {
+        if (daftarSemester[i].mulai <= hariIni && hariIni <= daftarSemester[i].akhir) {
+            return i;
+        }
+        if (daftarSemester[i].mulai <= hariIni) {
+            terakhirMulai = i;
+        }
+    }
+    return terakhirMulai >= 0 ? terakhirMulai : Math.max(daftarSemester.length - 1, 0);
+}
+
 function ambilSemesterBerjalan() {
-    return daftarSemester[daftarSemester.length - 1];
+    if (daftarSemester.length === 0) {
+        // belum ada semester di database: pakai bulan ini supaya halaman tetap bisa dibuka
+        const akhirBulan = new Date(tahunSekarang, bulanSekarang, 0).getDate();
+        const awal = tahunSekarang + '-' + duaDigit(bulanSekarang);
+        return { id: 0, nama: 'Belum ada semester', mulai: awal + '-01', akhir: awal + '-' + duaDigit(akhirBulan) };
+    }
+    return daftarSemester[indeksSemesterBerjalan()];
 }
 
 // Daftar kode bulan dalam satu semester, contoh: ['2026-09', '2026-10', ..., '2027-02']

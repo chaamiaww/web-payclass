@@ -313,20 +313,55 @@ function daftarPeriode()
     return ['Per Bulan', 'Per Semester'];
 }
 
-// Rentang bulan satu semester dari kode bulan, contoh '2026-10' -> ['2026-09', '2027-02'].
-// Semester Ganjil: September - Februari. Semester Genap: Maret - Agustus.
-function rentangSemester($kodeBulan)
+// Rentang bulan semester yang memuat kode bulan, contoh '2026-10' -> ['2026-09', '2027-02'].
+// Data semester diambil dari tabel semester (diatur Bendahara), bukan ditulis tetap di kode.
+// Mengembalikan null kalau belum ada semester yang memuat bulan itu.
+function rentangSemester($pdo, $kodeBulan)
 {
-    $tahun = (int) substr($kodeBulan, 0, 4);
-    $bulan = (int) substr($kodeBulan, 5, 2);
+    $stmt = $pdo->prepare(
+        "SELECT DATE_FORMAT(tanggal_mulai, '%Y-%m') AS awal, DATE_FORMAT(tanggal_akhir, '%Y-%m') AS akhir
+           FROM semester
+          WHERE DATE_FORMAT(tanggal_mulai, '%Y-%m') <= ? AND DATE_FORMAT(tanggal_akhir, '%Y-%m') >= ?
+          ORDER BY tanggal_mulai
+          LIMIT 1"
+    );
+    $stmt->execute([$kodeBulan, $kodeBulan]);
+    $baris = $stmt->fetch();
 
-    if ($bulan >= 9) {
-        return [sprintf('%04d-09', $tahun), sprintf('%04d-02', $tahun + 1)];
+    return $baris ? [$baris['awal'], $baris['akhir']] : null;
+}
+
+// Tanggal mulai dan akhir semester untuk ringkasan dasbor pada bulan tertentu.
+// Urutan: semester yang memuat bulan itu, lalu semester terakhir yang sudah mulai, lalu semester pertama.
+// Kalau tabel semester kosong, dipakai bulan itu sendiri.
+function semesterUntukBulan($pdo, $kodeBulan)
+{
+    $hari = $kodeBulan . '-01';
+    $kueri = [
+        ['SELECT tanggal_mulai, tanggal_akhir FROM semester WHERE tanggal_mulai <= ? AND tanggal_akhir >= ? ORDER BY tanggal_mulai LIMIT 1', [$hari, $hari]],
+        ['SELECT tanggal_mulai, tanggal_akhir FROM semester WHERE tanggal_mulai <= ? ORDER BY tanggal_mulai DESC LIMIT 1', [$hari]],
+        ['SELECT tanggal_mulai, tanggal_akhir FROM semester ORDER BY tanggal_mulai LIMIT 1', []],
+    ];
+    foreach ($kueri as $k) {
+        $stmt = $pdo->prepare($k[0]);
+        $stmt->execute($k[1]);
+        $baris = $stmt->fetch();
+        if ($baris) {
+            return [$baris['tanggal_mulai'], $baris['tanggal_akhir']];
+        }
     }
-    if ($bulan <= 2) {
-        return [sprintf('%04d-09', $tahun - 1), sprintf('%04d-02', $tahun)];
-    }
-    return [sprintf('%04d-03', $tahun), sprintf('%04d-08', $tahun)];
+
+    return [$hari, date('Y-m-t', strtotime($hari))];
+}
+
+function bentukSemester($b)
+{
+    return [
+        'id'    => (int) $b['id_semester'],
+        'nama'  => $b['nama'],
+        'mulai' => $b['tanggal_mulai'],
+        'akhir' => $b['tanggal_akhir'],
+    ];
 }
 
 

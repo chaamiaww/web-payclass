@@ -5,7 +5,7 @@
 // Bendahara dan Anggota sama-sama boleh membaca (anggota hanya lihat).
 //
 // Parameter opsional untuk ringkasan dasbor (dihitung dengan SQL, lihat config/laporan.php):
-//   ?bulan=2026-10&mulai=2026-09-01&akhir=2027-02-28   (bulan berjalan dan semester berjalan)
+//   ?bulan=2026-10   (bulan berjalan; semester berjalan dicari server dari tabel semester)
 
 require_once __DIR__ . '/../config/helper.php';
 require_once __DIR__ . '/../config/laporan.php';
@@ -39,14 +39,19 @@ foreach ($pdo->query('SELECT id_keluar, tanggal, keperluan, keterangan, nominal 
     $pengeluaran[] = bentukPengeluaran($b);
 }
 
+$semester = [];
+foreach ($pdo->query('SELECT id_semester, nama, tanggal_mulai, tanggal_akhir FROM semester ORDER BY tanggal_mulai') as $b) {
+    $semester[] = bentukSemester($b);
+}
+
 // ringkasan dasbor: saldo, total semester, per bulan, tunggakan (semua dari query SQL)
 $bulan = bersihkanTeks($_GET['bulan'] ?? '');
-$mulai = bersihkanTeks($_GET['mulai'] ?? '');
-$akhir = bersihkanTeks($_GET['akhir'] ?? '');
 
-if (!bulanValid($bulan) || !tanggalValid($mulai) || !tanggalValid($akhir) || $mulai > $akhir) {
-    gagal(422, 'Parameter bulan, mulai, dan akhir wajib diisi dengan benar.');
+if (!bulanValid($bulan)) {
+    gagal(422, 'Parameter bulan wajib diisi dengan benar.');
 }
+
+list($mulai, $akhir) = semesterUntukBulan($pdo, $bulan);
 
 $ringkasan = ringkasanDasbor($pdo, (int) $pengguna['id_anggota'], $bulan, $mulai, $akhir);
 
@@ -55,6 +60,7 @@ sukses([
     'peran'       => peranDariJabatan($pengguna['jabatan']),
     'anggota'     => $anggota,
     'jenisIuran'  => $jenisIuran,
+    'semester'    => $semester,
     'pembayaran'  => $pembayaran,
     'pengeluaran' => $pengeluaran,
     'ringkasan'   => $ringkasan,

@@ -14,6 +14,7 @@ USE payclass;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS pesan_kontak;
+DROP TABLE IF EXISTS semester;
 DROP TABLE IF EXISTS pembayaran;
 DROP TABLE IF EXISTS pengeluaran;
 DROP TABLE IF EXISTS jenis_iuran;
@@ -94,10 +95,100 @@ CREATE TABLE pesan_kontak (
 ) ENGINE = InnoDB;
 
 
--- ===== Data awal (dikosongkan) =============================================
--- Hanya satu akun Bendahara supaya bisa masuk ke aplikasi.
--- Kata sandi awal = NIM (3312601045), wajib diganti saat pertama masuk.
--- Anggota, jenis iuran, pembayaran, dan pengeluaran diisi sendiri lewat aplikasi.
+-- ===== Data uji ============================================================
 
 INSERT INTO anggota (nim, nama, kelas, jabatan, password_hash) VALUES
-    ('3312601045', 'Charisa Dwi Putri', 'IF-1B', 'Bendahara', '$2y$10$/o2qw5M0Ud6pBa7wcEHmU.YHYNZTUSWQX8/uydPSpL6pIS0FY8.ly');
+    ('3312601044', 'Ariel', 'IF-1B', 'Ketua Kelas', '$2y$10$AtAcajN0i.deUE9Iix3oteaSGBgFCiqZ5TOmaAHu0xszkrSj5tY5W'),
+    ('3312601045', 'Charisa Dwi Putri', 'IF-1B', 'Bendahara', '$2y$10$/o2qw5M0Ud6pBa7wcEHmU.YHYNZTUSWQX8/uydPSpL6pIS0FY8.ly'),
+    ('3312601046', 'Budi Utomo', 'IF-1B', 'Anggota', '$2y$10$ZAchjM.GdtsupHGu9s9zEOxymmseiKnVMVnAxRe6ZuNjBqH8SdAGW'),
+    ('3312601047', 'Siti Aminah', 'IF-1B', 'Sekretaris', '$2y$10$xBQKAAN9vcZeBLZ.hlfaG.eGVf41tAaTcO1Hf58Ox32cQ/Y1hztCG'),
+    ('3312601048', 'Rizky Pratama', 'IF-1B', 'Anggota', '$2y$10$mK1IrR8nTNP3U0Vzt/1V6.PBxfR/uSZVhzkmA0dnaoSX9Egog2F5y'),
+    ('3312601049', 'Dewi Lestari', 'IF-1B', 'Anggota', '$2y$10$LCTvT2BxHaQHfiXsVTgrGeASfNWD7AUXfGPU942mJZ1l7bjKvMYhm'),
+    ('3312601050', 'Andi Saputra', 'IF-1B', 'Anggota', '$2y$10$GwDJ/58tSrwmUePMoMyIvOcJl6H9bqDppDcP2f7tiAogZ5Qmc2tfm'),
+    ('3312601051', 'Nur Halimah', 'IF-1B', 'Anggota', '$2y$10$dpwtzENMD2dD.CPKHCZM9ud0uZErCJhFU93/VEvsUWJpeYxHbA1zW'),
+    ('3312601052', 'Fajar Nugroho', 'IF-1B', 'Anggota', '$2y$10$yoMqBk8mw0mb.OC4zqZwfOumIQTIzXZSvDaYo0YN8iyv2kwHYOXCW'),
+    ('3312601053', 'Maya Sari', 'IF-1B', 'Anggota', '$2y$10$G5PjyN8U1StleL7PBKA16e2Zg0GMWvKroMGRxczbdPIPSOyqzIweC'),
+    ('3312601054', 'Dimas Prasetyo', 'IF-1B', 'Anggota', '$2y$10$M.bsLSRXiv13V3pu9kJU9eNF9KMaeY82fVavsGKraasEdWPYdAipG'),
+    ('3312601055', 'Putri Rahayu', 'IF-1B', 'Anggota', '$2y$10$aQ9cRz20g0Jl.byO5DpL6egnEDXXUyYAgrsDskMtvpLn2spm2DVm6'),
+    ('3312601056', 'Hendra Wijaya', 'IF-1B', 'Anggota', '$2y$10$7fFB23YH0Hm3gkP54WxOnu3ho0LSuwseM7BCv7grC/GgXhRBcU7ae'),
+    ('3312601057', 'Lina Marlina', 'IF-1B', 'Anggota', '$2y$10$zb8qHzACOLAdx8cWD0483OYn6Ap3DqpMbF9VdgzFpuxtkDoqisvou'),
+    ('3312601058', 'Yoga Permana', 'IF-1B', 'Anggota', '$2y$10$R5/RbTU1M3HveiswPZu7HuWtlivZKdInP0Shbz2zzOfcTkwIBveIG');
+
+
+INSERT INTO jenis_iuran (nama_iuran, nominal, periode) VALUES
+    ('Kas Bulanan', 10000, 'Per Bulan'),
+    ('Iuran Kegiatan', 20000, 'Per Semester'),
+    ('Kas Tambahan', 5000, 'Per Bulan');
+
+-- Semester: Ganjil = September - Februari, Genap = Maret - Agustus.
+-- Iuran Per Semester disimpan dengan bulan_iuran = bulan pertama semester (contoh 2026-09).
+INSERT INTO pembayaran (id_anggota, id_iuran, tanggal, nominal, keterangan, bulan_iuran) VALUES
+    (1, 2, '2026-03-05', 20000, NULL, '2026-03'),
+    (2, 2, '2026-03-06', 20000, NULL, '2026-03'),
+    (3, 2, '2026-03-07', 20000, NULL, '2026-03'),
+    (1, 1, '2026-07-03', 10000, NULL, '2026-07'),
+    (2, 1, '2026-07-04', 10000, NULL, '2026-07'),
+    (3, 1, '2026-07-05', 10000, NULL, '2026-07'),
+    (4, 1, '2026-07-06', 10000, NULL, '2026-07'),
+    (5, 1, '2026-07-07', 10000, NULL, '2026-07'),
+    (1, 1, '2026-08-03', 10000, NULL, '2026-08'),
+    (2, 1, '2026-08-04', 10000, NULL, '2026-08'),
+    (3, 1, '2026-08-05', 10000, NULL, '2026-08'),
+    (4, 1, '2026-08-06', 10000, NULL, '2026-08'),
+    (5, 1, '2026-08-07', 10000, NULL, '2026-08'),
+    (1, 1, '2026-09-01', 10000, NULL, '2026-09'),
+    (2, 1, '2026-09-02', 10000, NULL, '2026-09'),
+    (3, 1, '2026-09-03', 10000, NULL, '2026-09'),
+    (4, 1, '2026-09-04', 10000, NULL, '2026-09'),
+    (5, 1, '2026-09-05', 10000, NULL, '2026-09'),
+    (6, 1, '2026-09-06', 10000, NULL, '2026-09'),
+    (7, 1, '2026-09-07', 10000, NULL, '2026-09'),
+    (8, 1, '2026-09-08', 10000, NULL, '2026-09'),
+    (9, 1, '2026-09-09', 10000, NULL, '2026-09'),
+    (10, 1, '2026-09-10', 10000, NULL, '2026-09'),
+    (1, 2, '2026-09-02', 20000, NULL, '2026-09'),
+    (2, 2, '2026-09-03', 20000, NULL, '2026-09'),
+    (3, 2, '2026-09-04', 20000, NULL, '2026-09'),
+    (4, 2, '2026-09-05', 20000, NULL, '2026-09'),
+    (5, 2, '2026-09-06', 20000, NULL, '2026-09'),
+    (6, 2, '2026-09-07', 20000, NULL, '2026-09'),
+    (7, 2, '2026-09-08', 20000, NULL, '2026-09'),
+    (8, 2, '2026-09-09', 20000, NULL, '2026-09'),
+    (9, 2, '2026-09-10', 20000, NULL, '2026-09'),
+    (1, 1, '2026-10-01', 10000, NULL, '2026-10'),
+    (2, 1, '2026-10-02', 10000, NULL, '2026-10'),
+    (3, 1, '2026-10-03', 10000, NULL, '2026-10'),
+    (4, 1, '2026-10-04', 10000, NULL, '2026-10'),
+    (5, 1, '2026-10-05', 10000, NULL, '2026-10'),
+    (6, 1, '2026-10-06', 10000, NULL, '2026-10'),
+    (7, 1, '2026-10-07', 10000, NULL, '2026-10'),
+    (8, 1, '2026-10-08', 10000, NULL, '2026-10'),
+    (9, 1, '2026-10-09', 10000, NULL, '2026-10'),
+    (1, 3, '2026-10-05', 5000, NULL, '2026-10'),
+    (2, 3, '2026-10-06', 5000, NULL, '2026-10'),
+    (3, 3, '2026-10-07', 5000, NULL, '2026-10');
+
+INSERT INTO pengeluaran (tanggal, keperluan, nominal, keterangan) VALUES
+    ('2026-07-10', 'Alat Tulis', 30000, 'Beli penghapus papan tulis'),
+    ('2026-08-14', 'Kegiatan Kelas', 50000, 'Lomba 17 Agustus antar kelas'),
+    ('2026-09-03', 'Fotokopi', 40000, 'Fotokopi modul praktikum'),
+    ('2026-09-22', 'Konsumsi', 55000, 'Konsumsi rapat kelas'),
+    ('2026-10-02', 'Alat Tulis', 20000, 'Beli lakban dan stapler'),
+    ('2026-10-08', 'Konsumsi', 35000, 'Konsumsi rapat kelas');
+
+
+-- 6. Semester (diatur Bendahara lewat form Catat Pemasukan) ----------------
+-- Dipakai untuk iuran Per Semester, laporan, dan riwayat. Tidak ada tanggal semester yang ditulis di kode.
+CREATE TABLE semester (
+    id_semester   INT         NOT NULL AUTO_INCREMENT,
+    nama          VARCHAR(30) NOT NULL,
+    tanggal_mulai DATE        NOT NULL,
+    tanggal_akhir DATE        NOT NULL,
+    PRIMARY KEY (id_semester),
+    UNIQUE KEY uq_semester_nama (nama),
+    CONSTRAINT ck_semester_tanggal CHECK (tanggal_akhir > tanggal_mulai)
+) ENGINE = InnoDB;
+
+INSERT INTO semester (nama, tanggal_mulai, tanggal_akhir) VALUES
+    ('Genap 2025/2026',  '2026-03-01', '2026-08-31'),
+    ('Ganjil 2026/2027', '2026-09-01', '2027-02-28');

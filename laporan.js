@@ -77,7 +77,7 @@ function isiPilihanAwal() {
         semester += '<option value="' + i + '">Semester ' + esc(daftarSemester[i].nama) + '</option>';
     }
     fSemester.innerHTML = semester;
-    fSemester.value = String(daftarSemester.length - 1);
+    fSemester.value = String(indeksSemesterBerjalan());
 
     // anggota
     let anggota = '<option value="">Semua anggota</option>';
@@ -295,7 +295,7 @@ function tampilkanRekapSemester() {
 // 8. Buku kas: daftar transaksi berurutan dengan saldo berjalan (window function di SQL)
 function keteranganBuku(t) {
     if (t.tipe === 'masuk') {
-        let teks = esc(cariNamaAnggota(t.nim)) + ', ' + esc(cariNamaJenis(t.idJenis)) + ' (' + namaBulanIuran(t.bulanIuran) + ')';
+        let teks = esc(cariNamaAnggota(t.nim)) + ', ' + esc(cariNamaJenis(t.idJenis)) + ' (' + labelPeriodeIuran(t) + ')';
 
         if (t.keterangan) {
             teks += ' - ' + esc(t.keterangan);

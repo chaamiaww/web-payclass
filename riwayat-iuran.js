@@ -21,7 +21,7 @@ function isiPilihanFilter() {
         semester += '<option value="' + i + '">Semester ' + esc(daftarSemester[i].nama) + '</option>';
     }
     ambil('f-semester').innerHTML = semester;
-    ambil('f-semester').value = String(daftarSemester.length - 1);   // bawaan: semester berjalan
+    ambil('f-semester').value = String(indeksSemesterBerjalan());   // bawaan: semester berjalan
 
     let jenis = '<option value="">Semua jenis iuran</option>';
 
@@ -234,7 +234,7 @@ if (saya !== null) {
     ambil('f-semester').addEventListener('change', filterBerubah);
     ambil('f-jenis').addEventListener('change', filterBerubah);
     ambil('f-reset').addEventListener('click', function () {
-        ambil('f-semester').value = String(daftarSemester.length - 1);
+        ambil('f-semester').value = String(indeksSemesterBerjalan());
         ambil('f-jenis').value = '';
         filterBerubah();
     });

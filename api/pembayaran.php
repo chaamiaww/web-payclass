@@ -128,7 +128,11 @@ function simpanPembayaran($pdo, $d, $idDiubah)
         $stmt->execute([$d['id_anggota']]);
 
         if ($d['periode'] === 'Per Semester') {
-            $rentang = rentangSemester($d['bulan']);
+            $rentang = rentangSemester($pdo, $d['bulan']);
+            if ($rentang === null) {
+                $pdo->rollBack();
+                gagal(422, 'Semester untuk bulan itu belum ada. Tambahkan semesternya dulu.', ['bulanIuran' => 'Semester untuk bulan itu belum ada']);
+            }
             $pesan = 'Anggota ini sudah membayar iuran tersebut untuk semester ini';
         } else {
             $rentang = [$d['bulan'], $d['bulan']];

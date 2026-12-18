@@ -101,7 +101,7 @@ function tampilkanRiwayat() {
         isi += '<tr>' +
             '<td>' + formatTanggal(t.tanggal) + '</td>' +
             '<td>' + esc(cariNamaJenis(t.idJenis)) + '</td>' +
-            '<td>' + namaBulanIuran(t.bulanIuran) + '</td>' +
+            '<td>' + labelPeriodeIuran(t) + '</td>' +
             '<td class="teks-hijau">' + formatRupiah(t.nominal) + '</td>' +
             '</tr>';
     }
@@ -123,7 +123,7 @@ function isiPilihanSemester() {
     }
 
     ambil('f-semester').innerHTML = isi;
-    ambil('f-semester').value = String(daftarSemester.length - 1);   // bawaan: semester berjalan
+    ambil('f-semester').value = String(indeksSemesterBerjalan());   // bawaan: semester berjalan
 }
 
 function tampilkanPengeluaran() {

@@ -49,16 +49,18 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="pm-semester">Semester</label>
-                        <select id="pm-semester"></select>
-                        <textarea id="pm-sem-lain" rows="2" maxlength="80" placeholder="Tulis keterangan semester, contoh: Semester pendek" aria-label="Semester lainnya" hidden></textarea>
-                        <div class="pesan-error" id="err-pm-semester"></div>
-                        <small>Otomatis mengikuti tanggal pembayaran. Ganjil: September - Februari, Genap: Maret - Agustus</small>
-                    </div>
-                    <div class="form-group">
                         <label for="pm-bulan">Iuran Bulan</label>
                         <select id="pm-bulan"></select>
                         <div class="rentang-bulan" id="pm-bulan-multi" hidden></div>
+                        <div class="semester-baru" id="pm-semester-baru" hidden>
+                            <input type="text" id="sm-nama" maxlength="30" placeholder="Nama semester, contoh: Ganjil 2027/2028">
+                            <div class="pesan-error" id="err-sm-nama"></div>
+                            <div class="rentang-baris"><span>Mulai</span><input type="date" id="sm-mulai"></div>
+                            <div class="pesan-error" id="err-sm-mulai"></div>
+                            <div class="rentang-baris"><span>Akhir</span><input type="date" id="sm-akhir"></div>
+                            <div class="pesan-error" id="err-sm-akhir"></div>
+                            <div class="rentang-baris"><button type="button" class="btn btn-simpan" id="sm-simpan">Simpan Semester</button></div>
+                        </div>
                         <div class="pesan-error" id="err-pm-bulan"></div>
                         <small id="pm-bulan-info">Pembayaran otomatis masuk ke rekap bulan dan semester terkait</small>
                     </div>
@@ -279,96 +281,38 @@
         $('pm-jenis').value = terpilih ? String(terpilih) : '';
     }
 
-    // ----- Semester: Ganjil / Genap / Lainnya -----
-    function bulanIni() {
-        return tahunSekarang + '-' + duaDigit(bulanSekarang);
-    }
-
-    function geserBulan(kode, n) {
-        const d = new Date(Number(kode.slice(0, 4)), Number(kode.slice(5, 7)) - 1 + n, 1);
-        return d.getFullYear() + '-' + duaDigit(d.getMonth() + 1);
-    }
-
-    // Pilihan: Genap 2025/2026 sampai satu semester ke depan, lalu "Lainnya". Nilai = bulan awal semester.
-    function isiSemester(terpilih) {
-        const daftar = [];
-        const batas = geserBulan(infoSemester(bulanIni()).awal, 6);
-        for (let k = '2026-03'; k <= batas; k = geserBulan(k, 6)) {
-            daftar.push(k);
-        }
-        if (daftar.indexOf(terpilih) < 0) {
-            daftar.push(terpilih);
-            daftar.sort();
-        }
-        $('pm-semester').innerHTML = daftar.map(function (k) {
-            return '<option value="' + k + '">Semester ' + infoSemester(k).nama + '</option>';
-        }).join('') + '<option value="lain">Lainnya...</option>';
-        $('pm-semester').value = terpilih;
-    }
-
-    function semesterLain() {
-        return $('pm-semester').value === 'lain';
-    }
-
-    // Isi dropdown pm-bulan sesuai semester yang dipilih
-    function gambarBulan(terpilih) {
-        const jenis = cariJenis(Number($('pm-jenis').value));
-        const perSemester = jenis !== null && jenis.periode === 'Per Semester' && !semesterLain();
-        const lama = terpilih || $('pm-bulan').value;
-        const awal = semesterLain() ? (tahunSekarang - 1) + '-01' : $('pm-semester').value;
-        const jumlah = semesterLain() ? 36 : 6;
-
+    // Pilihan bulan iuran: semua bulan pada semester berjalan (contoh: September 2026 - Februari 2027)
+    let modePilihan = 'bulan';      // isi dropdown pm-bulan: 'bulan' atau 'semester'
+    function isiBulan(terpilih) {
+        modePilihan = 'bulan';
+        $('pm-semester-baru').hidden = true;
+        const lb = document.querySelector('label[for="pm-bulan"]');
+        if (lb !== null) { lb.textContent = 'Iuran Bulan'; }
+        const semester = daftarSemester[daftarSemester.length - 1];
         const kode = [];
-        for (let i = 0; i < (perSemester ? 1 : jumlah); i++) {
-            kode.push(geserBulan(awal, i));
+
+        let tahun = Number(semester.mulai.slice(0, 4));
+        let bulan = Number(semester.mulai.slice(5, 7));
+        const tahunAkhir = Number(semester.akhir.slice(0, 4));
+        const bulanAkhir = Number(semester.akhir.slice(5, 7));
+
+        while (tahun < tahunAkhir || (tahun === tahunAkhir && bulan <= bulanAkhir)) {
+            kode.push(tahun + '-' + duaDigit(bulan));
+            bulan = bulan + 1;
+            if (bulan > 12) { bulan = 1; tahun = tahun + 1; }
+        }
+        if (terpilih && kode.indexOf(terpilih) < 0) {
+            kode.push(terpilih);          // data lama di luar semester tetap bisa diubah
         }
 
-        $('pm-bulan').innerHTML = kode.map(function (k) {
-            return '<option value="' + k + '">' +
-                (perSemester ? 'Semester ' + infoSemester(k).nama : namaBulanIuran(k)) + '</option>';
-        }).join('');
-        document.querySelector('label[for="pm-bulan"]').textContent = perSemester ? 'Periode' : 'Iuran Bulan';
-        $('pm-bulan').value = kode.indexOf(lama) >= 0 ? lama
-            : (kode.indexOf(bulanIni()) >= 0 ? bulanIni() : kode[0]);
+        let isi = '';
+        for (let i = 0; i < kode.length; i++) {
+            isi += '<option value="' + kode[i] + '">' + namaBulanIuran(kode[i]) + '</option>';
+        }
+
+        $('pm-bulan').innerHTML = isi;
+        $('pm-bulan').value = terpilih || (tahunSekarang + '-' + duaDigit(bulanSekarang));
     }
-
-    function aturRentang(kode) {
-        if ($('pm-dari-bln') === null) {
-            return;
-        }
-        ['pm-dari', 'pm-sampai'].forEach(function (p) {
-            $(p + '-bln').value = kode.slice(5, 7);
-            $(p + '-thn').value = kode.slice(0, 4);
-        });
-    }
-
-    // Semester diganti (manual atau lewat tanggal) -> bulan iuran ikut menyesuaikan
-    function terapkanSemester(bulanPilihan) {
-        $('pm-sem-lain').hidden = !semesterLain();
-        let kode = bulanPilihan || bulanIni();
-        if (!semesterLain() && infoSemester(kode).awal !== $('pm-semester').value) {
-            kode = $('pm-semester').value;
-        }
-        aturRentang(kode);
-        $('pm-bulan').innerHTML = '';
-        segarkanBulan();
-        if (!modeBanyakBulan()) {
-            gambarBulan(kode);
-        }
-    }
-
-    $('pm-semester').addEventListener('change', function () {
-        terapkanSemester('');
-    });
-
-    $('pm-tanggal').addEventListener('change', function () {
-        if (idMasukDiedit !== null || semesterLain() || this.value === '') {
-            return;
-        }
-        const kode = this.value.slice(0, 7);
-        isiSemester(infoSemester(kode).awal);
-        terapkanSemester(kode);
-    });
 
     // Saran keperluan diambil dari keperluan yang pernah dipakai; boleh juga mengetik yang baru
     function isiKeperluan(terpilih) {
@@ -382,16 +326,99 @@
         $('pg-keperluan').value = terpilih || '';
     }
 
+    // Mencari semester dari kode bulan, contoh: '2026-10' -> 'Ganjil 2026/2027'.
+    // Kalau bulan di luar semua semester, kode bulannya sendiri dikembalikan (dibandingkan per bulan).
     function semesterDari(kodeBulan) {
-        return infoSemester(kodeBulan).nama;
+        for (let i = 0; i < daftarSemester.length; i++) {
+            const s = daftarSemester[i];
+            if (kodeBulan >= s.mulai.slice(0, 7) && kodeBulan <= s.akhir.slice(0, 7)) {
+                return s.nama;
+            }
+        }
+        return kodeBulan;
     }
+
+    // Iuran per semester: dropdown berisi semester (disimpan sebagai bulan pertama semester, contoh 2026-09)
+    function isiPilihanPeriode(perSemester) {
+        const mode = perSemester ? 'semester' : 'bulan';
+        if (mode === modePilihan) {
+            return;
+        }
+        const lama = $('pm-bulan').value;
+
+        if (!perSemester) {
+            isiBulan('');
+            return;
+        }
+
+        modePilihan = 'semester';
+        const lb = document.querySelector('label[for="pm-bulan"]');
+        if (lb !== null) { lb.textContent = 'Semester'; }
+
+        let pilih = ambilSemesterBerjalan().mulai.slice(0, 7);
+        let isi = '';
+        for (let i = 0; i < daftarSemester.length; i++) {
+            const s = daftarSemester[i];
+            const awal = s.mulai.slice(0, 7);
+            if (lama >= awal && lama <= s.akhir.slice(0, 7)) {
+                pilih = awal;
+            }
+            isi += '<option value="' + awal + '">Semester ' + esc(s.nama) + '</option>';
+        }
+        isi += '<option value="__baru">+ Tambah semester baru...</option>';
+        $('pm-bulan').innerHTML = isi;
+        $('pm-bulan').value = pilih;
+        if ($('pm-bulan').value !== pilih) {
+            $('pm-bulan').value = '__baru';          // belum ada semester: langsung tawarkan tambah semester
+        }
+        aturPanelSemester();
+    }
+
+    // Isian semester baru tampil hanya kalau "+ Tambah semester baru..." dipilih
+    function aturPanelSemester() {
+        const baru = modePilihan === 'semester' && $('pm-bulan').value === '__baru';
+        $('pm-semester-baru').hidden = !baru;
+        if (baru) {
+            ['nama', 'mulai', 'akhir'].forEach(function (k) { $('err-sm-' + k).textContent = ''; });
+        }
+    }
+
+    $('pm-bulan').addEventListener('change', aturPanelSemester);
+
+    $('sm-simpan').addEventListener('click', async function () {
+        const tombol = this;
+        ['nama', 'mulai', 'akhir'].forEach(function (k) { $('err-sm-' + k).textContent = ''; });
+        tombol.disabled = true;
+
+        try {
+            const baru = await panggilApi('POST', 'semester.php', {
+                nama: $('sm-nama').value, mulai: $('sm-mulai').value, akhir: $('sm-akhir').value
+            });
+            await muatSemuaData();
+            perbaruiTahunRentang();
+            modePilihan = 'bulan';                    // paksa dropdown semester digambar ulang
+            isiPilihanPeriode(true);
+            $('pm-bulan').value = baru.mulai.slice(0, 7);
+            aturPanelSemester();
+            perbaruiInfoBulan();
+            ['sm-nama', 'sm-mulai', 'sm-akhir'].forEach(function (id) { $(id).value = ''; });
+            window.tampilToast('Semester berhasil disimpan', 'sukses');
+        } catch (err) {
+            const ada = terapkanGalatServer(err, function (kolom, pesan) { $('err-sm-' + kolom).textContent = pesan; });
+            if (!ada) {
+                window.tampilToast(err.message, 'gagal');
+            }
+        } finally {
+            tombol.disabled = false;
+        }
+    });
 
     // Petunjuk di bawah pilihan "Iuran Bulan" menyesuaikan periode jenis iuran yang dipilih
     function perbaruiInfoBulan() {
         const jenis = cariJenis(Number($('pm-jenis').value));
 
         if (jenis !== null && jenis.periode === 'Per Semester') {
-            $('pm-bulan-info').textContent = 'Iuran per semester: cukup dibayar sekali dalam satu semester';
+            $('pm-bulan-info').textContent = 'Iuran per semester: cukup dibayar sekali dalam satu semester. Pilih semesternya';
         } else {
             $('pm-bulan-info').textContent = 'Pembayaran otomatis masuk ke rekap bulan dan semester terkait';
         }
@@ -490,6 +517,36 @@
         }
     }
 
+    // Pilihan tahun: minimal tahun lalu sampai dua tahun ke depan, lalu melebar mengikuti semester di database
+    // (satu tahun setelah semester terakhir), jadi tidak ada batas tahun yang ditulis tetap di kode.
+    function opsiTahunRentang() {
+        let awal = tahunSekarang - 1;
+        let akhir = tahunSekarang + 2;
+
+        if (daftarSemester.length > 0) {
+            awal = Math.min(awal, Number(daftarSemester[0].mulai.slice(0, 4)));
+            akhir = Math.max(akhir, Number(daftarSemester[daftarSemester.length - 1].akhir.slice(0, 4)) + 1);
+        }
+
+        let isi = '';
+        for (let t = awal; t <= akhir; t++) {
+            isi += '<option value="' + t + '">' + t + '</option>';
+        }
+        return isi;
+    }
+
+    // Menggambar ulang pilihan tahun (setelah semester baru ditambah) dengan pilihan lama dipertahankan
+    function perbaruiTahunRentang() {
+        if ($('pm-dari-thn') === null) {
+            return;
+        }
+        ['pm-dari-thn', 'pm-sampai-thn'].forEach(function (id) {
+            const lama = $(id).value;
+            $(id).innerHTML = opsiTahunRentang();
+            $(id).value = lama;
+        });
+    }
+
     // Membuat dropdown bulan dan tahun (sekali saja; pilihan lama dipertahankan saat digambar ulang)
     function buatPilihanRentang() {
         if ($('pm-dari-bln') !== null) {
@@ -499,10 +556,7 @@
         for (let i = 0; i < 12; i++) {
             opsiBulan += '<option value="' + duaDigit(i + 1) + '">' + namaBulan[i] + '</option>';
         }
-        let opsiTahun = '';
-        for (let t = tahunSekarang - 1; t <= tahunSekarang + 2; t++) {
-            opsiTahun += '<option value="' + t + '">' + t + '</option>';
-        }
+        const opsiTahun = opsiTahunRentang();
         $('pm-bulan-multi').innerHTML =
             '<div class="rentang-baris"><span>Dari</span><select id="pm-dari-bln">' + opsiBulan + '</select><select id="pm-dari-thn">' + opsiTahun + '</select></div>' +
             '<div class="rentang-baris"><span>Sampai</span><select id="pm-sampai-bln">' + opsiBulan + '</select><select id="pm-sampai-thn">' + opsiTahun + '</select></div>' +
@@ -522,16 +576,13 @@
 
         if (!banyak) {
             formMasuk.querySelector('button[type="submit"]').disabled = false;
-            gambarBulan('');
+            const jn = cariJenis(Number($('pm-jenis').value));
+            isiPilihanPeriode(jn !== null && jn.periode === 'Per Semester');
             perbaruiInfoBulan();
             return;
         }
 
-        const baru = $('pm-dari-bln') === null;
         buatPilihanRentang();
-        if (baru && $('pm-bulan').value) {
-            aturRentang($('pm-bulan').value);   // ikut semester yang dipilih
-        }
         hitungTotalBulan();
     }
 
@@ -541,9 +592,6 @@
             if (ambilKodeBulan('pm-sampai') < ambilKodeBulan('pm-dari')) {
                 $('pm-sampai-bln').value = $('pm-dari-bln').value;
                 $('pm-sampai-thn').value = $('pm-dari-thn').value;
-            }
-            if (!semesterLain()) {
-                isiSemester(infoSemester(ambilKodeBulan('pm-dari')).awal);
             }
         }
         hitungTotalBulan();
@@ -573,23 +621,14 @@
 
         isiAnggota(transaksi ? transaksi.nim : '');
         isiJenis(transaksi ? transaksi.idJenis : '');
-
-        const bulanAwal = transaksi ? transaksi.bulanIuran : bulanIni();
-        isiSemester(infoSemester(bulanAwal).awal);
-        $('pm-sem-lain').value = '';
+        isiBulan(transaksi ? transaksi.bulanIuran : '');
 
         if (transaksi) {
             idMasukDiedit = transaksi.id;
             $('judul-masuk').textContent = 'Ubah Pemasukan';
             $('pm-tanggal').value = transaksi.tanggal;
             $('pm-nominal').value = tulisAngka(transaksi.nominal);
-            // semester "Lainnya" tersimpan di awal keterangan: [Semester: ...]
-            const cocok = /^\[Semester: (.*?)\]\s*(.*)$/s.exec(transaksi.keterangan || '');
-            if (cocok) {
-                $('pm-semester').value = 'lain';
-                $('pm-sem-lain').value = cocok[1];
-            }
-            $('pm-ket').value = cocok ? cocok[2] : transaksi.keterangan;
+            $('pm-ket').value = transaksi.keterangan;
         } else {
             idMasukDiedit = null;
             $('judul-masuk').textContent = 'Catat Pemasukan';
@@ -603,7 +642,7 @@
                 $(p + '-thn').value = String(tahunSekarang);
             });
         }
-        terapkanSemester(bulanAwal);
+        segarkanBulan();
         buka(modalMasuk);
         $('pm-anggota').focus();
     };
@@ -619,8 +658,7 @@
             idJenis: Number($('pm-jenis').value),
             idKeperluan: 0,
             bulanIuran: $('pm-bulan').value,
-            keterangan: (semesterLain() ? '[Semester: ' + $('pm-sem-lain').value.trim().replace(/[\[\]\n]+/g, ' ') + '] ' : '') +
-                $('pm-ket').value.trim(),
+            keterangan: $('pm-ket').value.trim(),
             nominal: ambilAngka($('pm-nominal').value)
         };
 
@@ -643,10 +681,6 @@
             tampilError('pm-nominal', 'Nominal harus lebih dari 0');
             adaError = true;
         }
-        if (semesterLain() && $('pm-sem-lain').value.trim() === '') {
-            tampilError('pm-semester', 'Tulis keterangan semesternya');
-            adaError = true;
-        }
         // Mode banyak bulan: bulan diambil dari kotak centang (boleh lebih dari satu)
         const banyakBulan = modeBanyakBulan();
         const daftarBulan = banyakBulan ? bulanTercentang() : [data.bulanIuran];
@@ -664,8 +698,8 @@
             }
         }
 
-        if (!banyakBulan && data.bulanIuran === '') {
-            tampilError('pm-bulan', 'Kolom ini wajib diisi');
+        if (!banyakBulan && (data.bulanIuran === '' || data.bulanIuran === '__baru')) {
+            tampilError('pm-bulan', data.bulanIuran === '__baru' ? 'Simpan semester baru dulu, atau pilih semester yang ada' : 'Kolom ini wajib diisi');
             adaError = true;
         } else if (!banyakBulan && data.nim !== '' && data.idJenis !== 0) {
             // anggota yang sama tidak boleh membayar iuran yang sama dua kali:
