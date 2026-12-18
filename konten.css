@@ -915,7 +915,9 @@
 }
 
 /* Pilihan rentang bulan (Dari - Sampai) pada form Catat Pemasukan */
-.rentang-bulan { display: block; }
+/* atribut hidden harus menang, supaya blok disembunyikan saat jenis iuran semester dipilih */
+.rentang-bulan[hidden],
+.semester-baru[hidden] { display: none; }
 .rentang-baris { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .rentang-baris span { width: 52px; font-size: 13px; }
 .rentang-baris select { flex: 1; min-width: 0; }
